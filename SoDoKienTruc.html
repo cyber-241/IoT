@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kiến trúc IoT 4 tầng - Nhóm 25</title>
+    <style>
+        :root {
+            --bg: #07111f;
+            --panel: rgba(15, 28, 47, 0.94);
+            --panel-2: rgba(24, 40, 63, 0.86);
+            --line: rgba(148, 163, 184, 0.2);
+            --text: #f8fafc;
+            --muted: #9fb2c8;
+            --edge: #18c796;
+            --network: #4193ff;
+            --middleware: #a277ff;
+            --app: #f6ad2f;
+            --uplink: #38bdf8;
+            --downlink: #fb7185;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            color: var(--text);
+            font-family: Inter, "Segoe UI", Arial, sans-serif;
+            background:
+                radial-gradient(circle at 15% 10%, rgba(56, 189, 248, 0.12), transparent 30%),
+                radial-gradient(circle at 85% 18%, rgba(162, 119, 255, 0.11), transparent 28%),
+                var(--bg);
+        }
+
+        .page {
+            width: min(1880px, 100%);
+            margin: auto;
+            padding: 24px 28px 22px;
+        }
+
+        header { text-align: center; margin-bottom: 20px; }
+        h1 { margin: 0; font-size: 37px; letter-spacing: -0.6px; color: #67c6ff; }
+        header p { margin: 7px 0 0; color: var(--muted); font-size: 16px; }
+
+        .architecture {
+            display: grid;
+            grid-template-columns: minmax(260px, 1fr) 78px minmax(260px, 1fr) 78px minmax(260px, 1fr) 78px minmax(260px, 1fr);
+            align-items: stretch;
+            gap: 10px;
+        }
+
+        .layer {
+            min-width: 0;
+            border: 1px solid var(--line);
+            border-radius: 18px;
+            overflow: hidden;
+            background: linear-gradient(180deg, var(--panel), rgba(8, 19, 34, 0.96));
+            box-shadow: 0 18px 45px rgba(0, 0, 0, 0.28);
+        }
+
+        .layer-head { padding: 16px 16px 14px; text-align: center; border-top: 4px solid; background: rgba(255, 255, 255, 0.025); }
+        .layer-1 .layer-head { border-color: var(--edge); }
+        .layer-2 .layer-head { border-color: var(--network); }
+        .layer-3 .layer-head { border-color: var(--middleware); }
+        .layer-4 .layer-head { border-color: var(--app); }
+        .layer-head h2 { margin: 0; font-size: 22px; }
+        .layer-head span { display: block; margin-top: 4px; color: var(--muted); font-size: 12px; letter-spacing: 0.6px; text-transform: uppercase; }
+
+        .nodes { display: grid; gap: 10px; padding: 12px; }
+        .node { min-height: 104px; display: grid; grid-template-columns: 42px 1fr; gap: 11px; padding: 12px; border: 1px solid rgba(148, 163, 184, 0.14); border-radius: 12px; background: var(--panel-2); }
+        .icon { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 10px; background: rgba(255, 255, 255, 0.09); font-size: 23px; }
+        .node h3 { margin: 1px 0 5px; font-size: 15px; }
+        .node p { margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.42; }
+        code { padding: 1px 4px; border-radius: 4px; color: #c9edff; background: rgba(56, 189, 248, 0.1); font-family: Consolas, monospace; font-size: 11px; }
+
+        .connection { display: flex; flex-direction: column; justify-content: center; gap: 9px; }
+        .connection-label { color: #b9c8d8; font-family: Consolas, monospace; font-size: 10px; line-height: 1.25; text-align: center; text-transform: uppercase; }
+        .line { height: 3px; border-radius: 3px; background: linear-gradient(90deg, transparent, var(--uplink), transparent); }
+        .line.reverse { background: linear-gradient(90deg, transparent, var(--downlink), transparent); }
+        .parallel-note { padding: 8px 3px; border: 1px dashed rgba(246, 173, 47, 0.45); border-radius: 8px; color: #ffd991; font-size: 9.5px; line-height: 1.3; text-align: center; }
+
+        .flow-map { margin-top: 16px; padding: 14px 18px; border: 1px solid var(--line); border-radius: 15px; background: rgba(12, 26, 44, 0.9); }
+        .flow-map h2 { margin: 0 0 10px; font-size: 16px; color: #dcecff; }
+        .flow-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+        .flow { padding: 10px 12px; border-radius: 10px; background: rgba(255, 255, 255, 0.035); color: #c8d7e7; font-size: 12.5px; line-height: 1.4; }
+        .flow strong { display: block; margin-bottom: 3px; color: #fff; }
+        .up strong { color: #67d4ff; }
+        .down strong { color: #ff93a5; }
+        .local strong { color: #6ee7bd; }
+
+        .scope-note { margin-top: 10px; color: #8298ae; font-size: 11.5px; text-align: center; }
+
+        @media (max-width: 1250px) {
+            .architecture { grid-template-columns: 1fr; }
+            .connection { min-height: 54px; }
+            .line { width: 4px; height: 34px; margin: auto; }
+            .flow-grid { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <main class="page">
+        <header>
+            <h1>Kiến trúc IoT 4 tầng của hệ thống</h1>
+            <p>Đề tài 52 · Đếm khách vào/ra và giới hạn số người · Nhóm 25</p>
+        </header>
+
+        <section class="architecture">
+            <article class="layer layer-1">
+                <div class="layer-head"><h2>Tầng 1</h2><span>Sensing & Physical Edge</span></div>
+                <div class="nodes">
+                    <div class="node"><div class="icon">🚶</div><div><h3>Hai cảm biến PIR</h3><p>PIR A ngoài cửa ở GPIO 18, PIR B trong cửa ở GPIO 19. Ngõ ra active HIGH; A→B là vào, B→A là ra.</p></div></div>
+                    <div class="node"><div class="icon">🧠</div><div><h3>ESP32 và FSM</h3><p>Debounce 40 ms, timeout chuỗi 8000 ms, không cho số người âm và từ chối lượt vào khi đạt MAX.</p></div></div>
+                    <div class="node"><div class="icon">🚧</div><div><h3>Thiết bị tại cửa</h3><p>LCD2004, LED xanh/đỏ, buzzer và servo barie. Servo đóng 0°, mở 90°.</p></div></div>
+                </div>
+            </article>
+
+            <div class="connection">
+                <div class="connection-label">Telemetry<br>JSON</div><div class="line"></div>
+                <div class="line reverse"></div><div class="connection-label">Command<br>có token</div>
+            </div>
+
+            <article class="layer layer-2">
+                <div class="layer-head"><h2>Tầng 2</h2><span>Network & Connectivity</span></div>
+                <div class="nodes">
+                    <div class="node"><div class="icon">📶</div><div><h3>Wi-Fi mô phỏng</h3><p>ESP32 kết nối <code>Wokwi-GUEST</code> để truy cập broker MQTT công cộng.</p></div></div>
+                    <div class="node"><div class="icon">☁️</div><div><h3>HiveMQ Public Broker</h3><p><code>broker.hivemq.com</code>. ESP32 và Node-RED dùng TCP 1883; dashboard dùng WSS 8884/mqtt.</p></div></div>
+                    <div class="node"><div class="icon">📨</div><div><h3>MQTT hai chiều</h3><p>Uplink: <code>data</code>, <code>event</code>, <code>alert</code>. Downlink: <code>command</code>. Prefix <code>nhom25/store/</code>.</p></div></div>
+                </div>
+            </article>
+
+            <div class="connection">
+                <div class="connection-label">Subscribe<br>data/event/alert</div><div class="line"></div>
+                <div class="line reverse"></div><div class="connection-label">Publish<br>command</div>
+            </div>
+
+            <article class="layer layer-3">
+                <div class="layer-head"><h2>Tầng 3</h2><span>Middleware & Automation</span></div>
+                <div class="nodes">
+                    <div class="node"><div class="icon">⚙️</div><div><h3>Node-RED 5.0.9</h3><p>Parse payload JSON, chuẩn hóa trạng thái và theo dõi ba luồng dữ liệu từ ESP32.</p></div></div>
+                    <div class="node"><div class="icon">🚦</div><div><h3>Năm quy tắc tự động</h3><p>Cảnh báo 80%, trạng thái đầy, lượt bị từ chối, quá tải khi hạ MAX và thông báo trở lại an toàn.</p></div></div>
+                    <div class="node"><div class="icon">🔐</div><div><h3>Log và command auth</h3><p>Ghi event/alert; gắn token <code>nhom25-demo-52</code> trước khi gửi command xuống ESP32.</p></div></div>
+                </div>
+            </article>
+
+            <div class="connection">
+                <div class="parallel-note">Node-RED và dashboard là hai MQTT client song song, cùng kết nối HiveMQ</div>
+                <div class="line"></div><div class="line reverse"></div>
+            </div>
+
+            <article class="layer layer-4">
+                <div class="layer-head"><h2>Tầng 4</h2><span>Application & User Interface</span></div>
+                <div class="nodes">
+                    <div class="node"><div class="icon">🖥️</div><div><h3>Dashboard 3D</h3><p>Ứng dụng HTML/CSS/JavaScript sử dụng Three.js và MQTT.js, kết nối broker bằng WebSocket bảo mật.</p></div></div>
+                    <div class="node"><div class="icon">📊</div><div><h3>Giám sát realtime</h3><p>Hiển thị current, tổng vào/ra, lượt từ chối, MAX, PIR A/B, FSM, barie và cảnh báo.</p></div></div>
+                    <div class="node"><div class="icon">🎛️</div><div><h3>Điều khiển từ xa</h3><p>Lấy trạng thái, reset, đặt MAX, thử/tắt còi và mô phỏng A→B hoặc B→A bằng command JSON có token.</p></div></div>
+                </div>
+            </article>
+        </section>
+
+        <section class="flow-map">
+            <h2>Luồng dữ liệu thực tế</h2>
+            <div class="flow-grid">
+                <div class="flow up"><strong>Uplink</strong>ESP32/Wokwi → HiveMQ → Node-RED và Dashboard 3D</div>
+                <div class="flow down"><strong>Downlink</strong>Dashboard 3D hoặc Node-RED → HiveMQ → ESP32/Wokwi</div>
+                <div class="flow local"><strong>Phản hồi tại cửa</strong>ESP32 → LCD, LED, buzzer và servo barie</div>
+            </div>
+        </section>
+        
+    </main>
+</body>
+</html>

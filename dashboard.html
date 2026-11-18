@@ -1,0 +1,825 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>STORE SECURITY MONITOR // Nhom25</title>
+  <meta name="description" content="Security Dashboard - He thong giam sat cua hang IoT">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    :root {
+      --bg: #000000;
+      --bg-panel: #050a14;
+      --bg-panel-alt: #0a1020;
+      --bg-input: #0a0f1a;
+      --border: #0d2137;
+      --border-active: #0ea5e9;
+      --cyan: #06b6d4;
+      --cyan-dim: #0891b2;
+      --cyan-glow: rgba(6, 182, 212, 0.15);
+      --blue: #0ea5e9;
+      --blue-glow: rgba(14, 165, 233, 0.12);
+      --green: #22d3ee;
+      --green-terminal: #00ff88;
+      --red: #f43f5e;
+      --red-glow: rgba(244, 63, 94, 0.15);
+      --amber: #fbbf24;
+      --text: #e2e8f0;
+      --text-dim: #64748b;
+      --text-label: #475569;
+      --mono: 'JetBrains Mono', 'Consolas', monospace;
+      --sans: 'Inter', sans-serif;
+    }
+
+    body {
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      position: relative;
+    }
+
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background:
+        repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(6, 182, 212, 0.008) 2px, rgba(6, 182, 212, 0.008) 4px);
+      pointer-events: none;
+      z-index: 9999;
+    }
+
+    body::after {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(ellipse at 15% 10%, rgba(6, 182, 212, 0.06) 0%, transparent 50%),
+        radial-gradient(ellipse at 85% 90%, rgba(14, 165, 233, 0.04) 0%, transparent 50%);
+      pointer-events: none;
+    }
+
+    .app { position: relative; z-index: 1; }
+
+    header {
+      padding: 16px 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      background: rgba(5, 10, 20, 0.95);
+      backdrop-filter: blur(12px);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .logo-bracket {
+      font-family: var(--mono);
+      font-size: 14px;
+      color: var(--cyan);
+      font-weight: 700;
+      letter-spacing: 1px;
+    }
+
+    .logo-bracket .slash { color: var(--text-dim); }
+    .logo-bracket .gt { color: var(--blue); animation: blink-cursor 1s infinite; }
+
+    @keyframes blink-cursor {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0; }
+    }
+
+    .logo-text {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .logo-text h1 {
+      font-family: var(--mono);
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text);
+      letter-spacing: 2px;
+      text-transform: uppercase;
+    }
+
+    .logo-text span {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--text-dim);
+      letter-spacing: 1px;
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+
+    .clock {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--text-dim);
+      letter-spacing: 1px;
+    }
+
+    .conn-status {
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 5px 14px;
+      border-radius: 3px;
+      letter-spacing: 0.5px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .conn-status.online {
+      background: rgba(6, 182, 212, 0.08);
+      border: 1px solid rgba(6, 182, 212, 0.25);
+      color: var(--cyan);
+    }
+
+    .conn-status.offline {
+      background: rgba(244, 63, 94, 0.08);
+      border: 1px solid rgba(244, 63, 94, 0.25);
+      color: var(--red);
+    }
+
+    .conn-dot {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+    }
+
+    .online .conn-dot {
+      background: var(--cyan);
+      box-shadow: 0 0 8px var(--cyan);
+    }
+
+    .offline .conn-dot {
+      background: var(--red);
+      box-shadow: 0 0 8px var(--red);
+    }
+
+    main {
+      max-width: 1300px;
+      margin: 0 auto;
+      padding: 24px 28px;
+    }
+
+    .alert-bar {
+      padding: 14px 20px;
+      border-radius: 4px;
+      margin-bottom: 20px;
+      font-family: var(--mono);
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      transition: all 0.4s;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .alert-bar::before {
+      content: '';
+      position: absolute;
+      left: 0; top: 0; bottom: 0;
+      width: 3px;
+    }
+
+    .alert-bar.safe {
+      background: rgba(6, 182, 212, 0.04);
+      border: 1px solid rgba(6, 182, 212, 0.12);
+      color: var(--cyan);
+    }
+    .alert-bar.safe::before { background: var(--cyan); }
+
+    .alert-bar.warning {
+      background: rgba(251, 191, 36, 0.04);
+      border: 1px solid rgba(251, 191, 36, 0.12);
+      color: var(--amber);
+    }
+    .alert-bar.warning::before { background: var(--amber); }
+
+    .alert-bar.danger {
+      background: rgba(244, 63, 94, 0.06);
+      border: 1px solid rgba(244, 63, 94, 0.2);
+      color: var(--red);
+      animation: alert-flash 1.5s infinite;
+    }
+    .alert-bar.danger::before { background: var(--red); }
+
+    @keyframes alert-flash {
+      0%, 100% { border-color: rgba(244, 63, 94, 0.2); }
+      50% { border-color: rgba(244, 63, 94, 0.5); }
+    }
+
+    .alert-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .alert-tag {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 2px;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+
+    .safe .alert-tag { background: rgba(6, 182, 212, 0.15); }
+    .warning .alert-tag { background: rgba(251, 191, 36, 0.15); }
+    .danger .alert-tag { background: rgba(244, 63, 94, 0.15); }
+
+    .alert-msg { font-weight: 500; }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+
+    .metric {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 20px;
+      position: relative;
+      transition: all 0.25s;
+    }
+
+    .metric::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 2px;
+    }
+
+    .metric:hover {
+      border-color: rgba(6, 182, 212, 0.25);
+      background: var(--bg-panel-alt);
+    }
+
+    .metric-label {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--text-label);
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      margin-bottom: 12px;
+    }
+
+    .metric-value {
+      font-family: var(--mono);
+      font-size: 44px;
+      font-weight: 800;
+      line-height: 1;
+      margin-bottom: 6px;
+      transition: all 0.3s;
+    }
+
+    .metric-sub {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--text-dim);
+      letter-spacing: 0.5px;
+    }
+
+    .metric.m-current::before { background: var(--blue); }
+    .metric.m-current .metric-value { color: var(--blue); text-shadow: 0 0 30px rgba(14, 165, 233, 0.3); }
+
+    .metric.m-in::before { background: var(--cyan); }
+    .metric.m-in .metric-value { color: var(--cyan); text-shadow: 0 0 30px rgba(6, 182, 212, 0.3); }
+
+    .metric.m-out::before { background: #6366f1; }
+    .metric.m-out .metric-value { color: #818cf8; text-shadow: 0 0 30px rgba(99, 102, 241, 0.3); }
+
+    .metric.m-max::before { background: var(--text-dim); }
+    .metric.m-max .metric-value { color: var(--text-dim); }
+
+    .panels {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+
+    .panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    .panel-header {
+      padding: 12px 18px;
+      border-bottom: 1px solid var(--border);
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-dim);
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .panel-header .tag {
+      font-size: 9px;
+      padding: 2px 6px;
+      background: var(--cyan-glow);
+      color: var(--cyan);
+      border-radius: 2px;
+      letter-spacing: 0.5px;
+    }
+
+    .panel-body {
+      padding: 18px;
+    }
+
+    .occ-section { margin-bottom: 22px; }
+
+    .occ-header {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 8px;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text-dim);
+    }
+
+    .occ-pct {
+      font-weight: 700;
+      transition: color 0.3s;
+    }
+
+    .occ-track {
+      width: 100%;
+      height: 8px;
+      background: rgba(13, 33, 55, 0.8);
+      border-radius: 2px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .occ-fill {
+      height: 100%;
+      border-radius: 2px;
+      transition: all 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+      position: relative;
+    }
+
+    .occ-fill.safe { background: var(--cyan); box-shadow: 0 0 12px var(--cyan-glow); }
+    .occ-fill.warning { background: var(--amber); box-shadow: 0 0 12px rgba(251, 191, 36, 0.3); }
+    .occ-fill.danger { background: var(--red); box-shadow: 0 0 12px var(--red-glow); }
+
+    .cmd-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .cmd-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .cmd-btn {
+      flex: 1;
+      padding: 10px 14px;
+      background: rgba(6, 182, 212, 0.04);
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      color: var(--cyan);
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+    }
+
+    .cmd-btn:hover {
+      background: rgba(6, 182, 212, 0.1);
+      border-color: rgba(6, 182, 212, 0.3);
+      box-shadow: 0 0 15px rgba(6, 182, 212, 0.08);
+    }
+
+    .cmd-btn:active { transform: scale(0.98); }
+
+    .cmd-btn.danger-btn {
+      color: var(--red);
+      background: rgba(244, 63, 94, 0.04);
+    }
+    .cmd-btn.danger-btn:hover {
+      background: rgba(244, 63, 94, 0.1);
+      border-color: rgba(244, 63, 94, 0.3);
+    }
+
+    .cmd-btn.amber-btn {
+      color: var(--amber);
+      background: rgba(251, 191, 36, 0.04);
+    }
+    .cmd-btn.amber-btn:hover {
+      background: rgba(251, 191, 36, 0.1);
+      border-color: rgba(251, 191, 36, 0.3);
+    }
+
+    .max-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 12px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 3px;
+    }
+
+    .max-row label {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text-dim);
+      letter-spacing: 0.5px;
+      white-space: nowrap;
+    }
+
+    .max-row input {
+      width: 60px;
+      padding: 6px 10px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 2px;
+      color: var(--cyan);
+      font-family: var(--mono);
+      font-size: 13px;
+      font-weight: 700;
+      text-align: center;
+    }
+
+    .max-row input:focus {
+      outline: none;
+      border-color: var(--cyan);
+      box-shadow: 0 0 10px rgba(6, 182, 212, 0.15);
+    }
+
+    .max-row .cmd-btn {
+      flex: 0;
+      padding: 6px 12px;
+    }
+
+    .terminal {
+      max-height: 340px;
+      overflow-y: auto;
+      scrollbar-width: thin;
+      scrollbar-color: var(--border) transparent;
+    }
+
+    .terminal::-webkit-scrollbar { width: 4px; }
+    .terminal::-webkit-scrollbar-track { background: transparent; }
+    .terminal::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+    .log-line {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 6px 0;
+      font-family: var(--mono);
+      font-size: 11px;
+      line-height: 1.5;
+      border-bottom: 1px solid rgba(13, 33, 55, 0.5);
+      animation: log-appear 0.2s ease-out;
+    }
+
+    @keyframes log-appear {
+      from { opacity: 0; transform: translateY(-4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .log-ts {
+      color: var(--text-label);
+      min-width: 65px;
+      flex-shrink: 0;
+    }
+
+    .log-prefix {
+      font-weight: 700;
+      min-width: 12px;
+      flex-shrink: 0;
+    }
+
+    .log-prefix.ok { color: var(--cyan); }
+    .log-prefix.err { color: var(--red); }
+    .log-prefix.warn { color: var(--amber); }
+    .log-prefix.info { color: var(--text-dim); }
+
+    .log-text { color: var(--text-dim); word-break: break-word; }
+    .log-text.ok { color: var(--cyan); }
+    .log-text.err { color: var(--red); }
+    .log-text.warn { color: var(--amber); }
+
+    .empty-terminal {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text-label);
+      padding: 30px 0;
+      text-align: center;
+      letter-spacing: 0.5px;
+    }
+
+    .val-pop { animation: pop 0.25s ease-out; }
+    @keyframes pop {
+      0% { transform: scale(1); }
+      50% { transform: scale(1.08); }
+      100% { transform: scale(1); }
+    }
+
+    @media (max-width: 768px) {
+      main { padding: 12px; }
+      .metrics { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+      .panels { grid-template-columns: 1fr; }
+      .metric-value { font-size: 32px; }
+      header { padding: 12px 16px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="logo">
+        <div class="logo-bracket">[<span class="slash">sec</span>:<span class="slash">monitor</span>]<span class="gt">_</span></div>
+        <div class="logo-text">
+          <h1>Store Security</h1>
+          <span>NHOM-25 // DE-TAI-52 // IoT</span>
+        </div>
+      </div>
+      <div class="header-right">
+        <div class="clock" id="clock">--:--:--</div>
+        <div class="conn-status offline" id="connStatus">
+          <div class="conn-dot"></div>
+          <span>OFFLINE</span>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <div class="alert-bar safe" id="alertBar">
+        <div class="alert-left">
+          <span class="alert-tag" id="alertTag">SECURE</span>
+          <span class="alert-msg" id="alertMsg">System operational — no threats detected</span>
+        </div>
+        <span id="alertDetail" style="font-size:11px;color:inherit;opacity:0.7">0 / 5</span>
+      </div>
+
+      <div class="metrics">
+        <div class="metric m-current">
+          <div class="metric-label">Occupancy</div>
+          <div class="metric-value" id="vCurrent">0</div>
+          <div class="metric-sub">current headcount</div>
+        </div>
+        <div class="metric m-in">
+          <div class="metric-label">Total In</div>
+          <div class="metric-value" id="vIn">0</div>
+          <div class="metric-sub">entries logged</div>
+        </div>
+        <div class="metric m-out">
+          <div class="metric-label">Total Out</div>
+          <div class="metric-value" id="vOut">0</div>
+          <div class="metric-sub">exits logged</div>
+        </div>
+        <div class="metric m-max">
+          <div class="metric-label">Capacity</div>
+          <div class="metric-value" id="vMax">5</div>
+          <div class="metric-sub">max allowed</div>
+        </div>
+      </div>
+
+      <div class="panels">
+        <div class="panel">
+          <div class="panel-header">
+            <span>Control Panel</span>
+            <span class="tag">LIVE</span>
+          </div>
+          <div class="panel-body">
+            <div class="occ-section">
+              <div class="occ-header">
+                <span id="occLabel">0 / 5</span>
+                <span class="occ-pct" id="occPct">0%</span>
+              </div>
+              <div class="occ-track">
+                <div class="occ-fill safe" id="occFill" style="width:0%"></div>
+              </div>
+            </div>
+
+            <div class="cmd-grid">
+              <div class="cmd-row">
+                <button class="cmd-btn danger-btn" onclick="send('reset')">$ reset --all</button>
+                <button class="cmd-btn" onclick="send('get_status')">$ get status</button>
+              </div>
+              <div class="cmd-row">
+                <button class="cmd-btn amber-btn" onclick="send('buzzer_on')">$ buzzer --on</button>
+                <button class="cmd-btn amber-btn" onclick="send('buzzer_off')">$ buzzer --off</button>
+              </div>
+              <div class="max-row">
+                <label>set capacity</label>
+                <input type="number" id="maxInput" value="5" min="1" max="100">
+                <button class="cmd-btn" onclick="setMax()">apply</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <span>Event Log</span>
+            <span class="tag" id="logCount">0</span>
+          </div>
+          <div class="panel-body">
+            <div class="terminal" id="terminal">
+              <div class="empty-terminal">awaiting sensor data...</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const BROKER = 'wss://broker.hivemq.com:8884/mqtt';
+    const T = 'nhom25/store/';
+    let mq = null;
+    let prev = { c: -1, i: -1, o: -1 };
+    let logs = [];
+
+    function startClock() {
+      const tick = () => {
+        const d = new Date();
+        document.getElementById('clock').textContent =
+          d.toLocaleTimeString('vi-VN', { hour12: false }) + '.' +
+          String(d.getMilliseconds()).padStart(3, '0').substring(0, 2);
+      };
+      tick();
+      setInterval(tick, 100);
+    }
+
+    function init() {
+      startClock();
+      const id = 'SEC-' + Math.random().toString(36).substring(2, 8).toUpperCase();
+      mq = mqtt.connect(BROKER, { clientId: id, clean: true, connectTimeout: 4000, reconnectPeriod: 3000 });
+
+      mq.on('connect', () => {
+        setConn(true);
+        [T+'data', T+'alert', T+'notification', T+'current', T+'in', T+'out', T+'max', T+'status'].forEach(t => mq.subscribe(t));
+        log('ok', 'MQTT link established — broker.hivemq.com');
+        send('get_status');
+      });
+
+      mq.on('error', () => setConn(false));
+      mq.on('offline', () => setConn(false));
+      mq.on('reconnect', () => log('warn', 'Reconnecting...'));
+
+      mq.on('message', (topic, payload) => {
+        const msg = payload.toString();
+        const k = topic.replace(T, '');
+
+        if (k === 'data') {
+          try { updateAll(JSON.parse(msg)); } catch(e) {}
+        } else if (k === 'current') setVal('vCurrent', +msg);
+        else if (k === 'in') setVal('vIn', +msg);
+        else if (k === 'out') setVal('vOut', +msg);
+        else if (k === 'max') { setVal('vMax', +msg); document.getElementById('maxInput').value = +msg; }
+        else if (k === 'status') updateBanner(msg);
+        else if (k === 'alert') log('err', msg);
+        else if (k === 'notification') log('warn', msg);
+      });
+    }
+
+    function updateAll(d) {
+      if (d.current !== undefined && prev.c !== d.current) { animVal('vCurrent', d.current); prev.c = d.current; }
+      if (d.in !== undefined && prev.i !== d.in) {
+        animVal('vIn', d.in);
+        if (prev.i >= 0 && d.in > prev.i) log('ok', 'ENTRY detected — count: ' + d.in);
+        prev.i = d.in;
+      }
+      if (d.out !== undefined && prev.o !== d.out) {
+        animVal('vOut', d.out);
+        if (prev.o >= 0 && d.out > prev.o) log('info', 'EXIT detected — count: ' + d.out);
+        prev.o = d.out;
+      }
+      if (d.max !== undefined) { setVal('vMax', d.max); document.getElementById('maxInput').value = d.max; }
+
+      const c = d.current || 0, m = d.max || 5;
+      updateOcc(c, m);
+      updateBannerFull(d.status, c, m);
+    }
+
+    function animVal(id, v) {
+      const el = document.getElementById(id);
+      el.textContent = v;
+      el.classList.remove('val-pop');
+      void el.offsetWidth;
+      el.classList.add('val-pop');
+    }
+
+    function setVal(id, v) { document.getElementById(id).textContent = v; }
+
+    function updateOcc(c, m) {
+      const pct = Math.min(Math.round((c / m) * 100), 100);
+      const fill = document.getElementById('occFill');
+      document.getElementById('occLabel').textContent = c + ' / ' + m;
+      document.getElementById('occPct').textContent = pct + '%';
+      fill.style.width = pct + '%';
+      fill.className = 'occ-fill ' + (pct >= 100 ? 'danger' : pct >= 80 ? 'warning' : 'safe');
+      document.getElementById('occPct').style.color = pct >= 100 ? 'var(--red)' : pct >= 80 ? 'var(--amber)' : 'var(--cyan)';
+    }
+
+    function updateBannerFull(status, c, m) {
+      const bar = document.getElementById('alertBar');
+      const tag = document.getElementById('alertTag');
+      const msg = document.getElementById('alertMsg');
+      const det = document.getElementById('alertDetail');
+
+      bar.className = 'alert-bar';
+      det.textContent = c + ' / ' + m;
+
+      if (status === 'qua_tai' || c >= m) {
+        bar.classList.add('danger');
+        tag.textContent = 'BREACH';
+        msg.textContent = 'CAPACITY EXCEEDED — immediate action required';
+      } else if (c >= m * 0.8) {
+        bar.classList.add('warning');
+        tag.textContent = 'WARNING';
+        msg.textContent = 'Approaching capacity limit — monitor closely';
+      } else {
+        bar.classList.add('safe');
+        tag.textContent = 'SECURE';
+        msg.textContent = 'System operational — no threats detected';
+      }
+    }
+
+    function updateBanner(status) {
+      const c = +(document.getElementById('vCurrent').textContent) || 0;
+      const m = +(document.getElementById('vMax').textContent) || 5;
+      updateBannerFull(status, c, m);
+    }
+
+    function setConn(on) {
+      const el = document.getElementById('connStatus');
+      el.className = 'conn-status ' + (on ? 'online' : 'offline');
+      el.querySelector('span').textContent = on ? 'ONLINE' : 'OFFLINE';
+    }
+
+    function send(cmd) {
+      if (mq && mq.connected) {
+        mq.publish(T + 'command', cmd);
+        log('ok', '$ ' + cmd);
+      } else {
+        log('err', 'No MQTT connection');
+      }
+    }
+
+    function setMax() {
+      const v = document.getElementById('maxInput').value;
+      if (v > 0 && v <= 100) send('set_max:' + v);
+    }
+
+    function log(type, message) {
+      const ts = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      const prefixes = { ok: '>', err: '!', warn: '*', info: '~' };
+      logs.unshift({ type, message, ts, pre: prefixes[type] || '~' });
+      if (logs.length > 40) logs.pop();
+      renderLog();
+    }
+
+    function renderLog() {
+      const el = document.getElementById('terminal');
+      document.getElementById('logCount').textContent = logs.length;
+      el.innerHTML = logs.map(l => `
+        <div class="log-line">
+          <span class="log-ts">${l.ts}</span>
+          <span class="log-prefix ${l.type}">${l.pre}</span>
+          <span class="log-text ${l.type}">${l.message}</span>
+        </div>
+      `).join('');
+    }
+
+    document.getElementById('maxInput').addEventListener('keypress', e => { if (e.key === 'Enter') setMax(); });
+
+    init();
+  </script>
+</body>
+</html>

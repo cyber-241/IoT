@@ -1,0 +1,16 @@
+2026-10-24T10:29:36.182Z DAT TC01: Ket noi HiveMQ va subscribe cac kenh he thong | data/event/alert/notification
+2026-10-24T10:29:36.736Z DAT TC02: Reset ve trang thai khoi tao | current=0, max=5, status=an_toan
+2026-10-24T10:29:38.638Z DAT TC03: Khong cho ra khi cua hang dang rong | current=0, total_out=0
+2026-10-24T10:29:49.270Z DAT TC04: Chi PIR A kich hoat thi timeout va khong dem | fsm=IDLE, bo dem khong doi
+2026-10-24T10:29:59.470Z DAT TC05: Chi PIR B kich hoat thi timeout va khong dem | fsm=IDLE, bo dem khong doi
+2026-10-24T10:30:02.307Z DAT TC06: Chuoi A -> B dem mot luot vao | current=1, total_in=1
+2026-10-24T10:30:05.085Z DAT TC07: Chuoi B -> A dem mot luot ra | current=0, total_out=1
+2026-10-24T10:30:05.642Z DAT TC08: Thay doi gioi han suc chua tu xa | max=2
+2026-10-24T10:30:12.253Z DAT TC09: Dem den dung gioi han va chuyen trang thai day | current=2/2, status=day
+2026-10-24T10:30:15.244Z DAT TC10: Tu choi luot vao khi da day | current=2, denied=1, barie=dong
+2026-10-24T10:30:15.817Z DAT TC11: Khoi phuc gioi han va trang thai an toan | current=2/5, status=an_toan
+2026-10-24T10:30:18.020Z DAT TC12: Tu choi command khong JSON va command sai token | bo dem khong bi reset, current=2
+2026-10-24T10:30:20.025Z DAT TC13: Node-RED gui command co token va tao canh bao tu dong | command hop le + rule CANH BAO 4/5
+2026-10-24T10:30:22.962Z DAT TC14: ESP32 tu reconnect MQTT va tiep tuc publish | uptime 52192 -> 54661
+2026-10-24T10:30:24.335Z DON DEP: Da dua ESP32 ve 0/5, bo dem bang 0, trang thai an toan.
+2026-10-24T10:30:24.335Z TONG KET: DAT 14/14, KHONG DAT 0/14.

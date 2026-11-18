@@ -1,0 +1,314 @@
+[
+    {
+        "id": "nhom25_tab",
+        "type": "tab",
+        "label": "Nhom25 - Dem Khach",
+        "disabled": false,
+        "info": "Dashboard dem khach vao ra cua hang - De tai 52"
+    },
+    {
+        "id": "mqtt_broker",
+        "type": "mqtt-broker",
+        "name": "HiveMQ Public",
+        "broker": "broker.hivemq.com",
+        "port": "1883",
+        "clientid": "NodeRED-Nhom25",
+        "autoConnect": true,
+        "usetls": false,
+        "protocolVersion": "4",
+        "keepalive": "60",
+        "cleansession": true
+    },
+    {
+        "id": "mqtt_in_data",
+        "type": "mqtt in",
+        "z": "nhom25_tab",
+        "name": "Store Data",
+        "topic": "nhom25/store/data",
+        "qos": "0",
+        "datatype": "json",
+        "broker": "mqtt_broker",
+        "x": 110,
+        "y": 80,
+        "wires": [
+            [
+                "parse_data",
+                "log_data",
+                "check_rules"
+            ]
+        ]
+    },
+    {
+        "id": "mqtt_in_alert",
+        "type": "mqtt in",
+        "z": "nhom25_tab",
+        "name": "Store Alert",
+        "topic": "nhom25/store/alert",
+        "qos": "0",
+        "datatype": "utf8",
+        "broker": "mqtt_broker",
+        "x": 110,
+        "y": 160,
+        "wires": [
+            [
+                "alert_handler"
+            ]
+        ]
+    },
+    {
+        "id": "mqtt_in_event",
+        "type": "mqtt in",
+        "z": "nhom25_tab",
+        "name": "Person Event",
+        "topic": "nhom25/store/event",
+        "qos": "0",
+        "datatype": "json",
+        "broker": "mqtt_broker",
+        "x": 110,
+        "y": 200,
+        "wires": [
+            [
+                "person_event_handler"
+            ]
+        ]
+    },
+    {
+        "id": "parse_data",
+        "type": "function",
+        "z": "nhom25_tab",
+        "name": "Parse & Format",
+        "func": "var data = msg.payload;\nflow.set('current', data.current || 0);\nflow.set('total_in', data.in || 0);\nflow.set('total_out', data.out || 0);\nflow.set('denied_entries', data.denied || 0);\nflow.set('max_people', data.max || 5);\nflow.set('status', data.status || 'unknown');\nflow.set('gate_open', !!data.gate_open);\nflow.set('last_update', new Date().toLocaleString('vi-VN'));\n\nmsg.payload = {\n    current: data.current,\n    total_in: data.in,\n    total_out: data.out,\n    denied: data.denied || 0,\n    max: data.max,\n    status: data.status,\n    gate_open: !!data.gate_open,\n    occupancy_pct: Math.round((data.current / data.max) * 100),\n    timestamp: new Date().toISOString()\n};\nreturn msg;",
+        "outputs": 1,
+        "x": 330,
+        "y": 80,
+        "wires": [
+            [
+                "gauge_current",
+                "chart_occupancy",
+                "text_status"
+            ]
+        ]
+    },
+    {
+        "id": "check_rules",
+        "type": "function",
+        "z": "nhom25_tab",
+        "name": "Automation Rules",
+        "func": "var data = msg.payload;\nvar prev_status = flow.get('prev_status') || 'an_toan';\nvar prev_denied = flow.get('prev_denied') || 0;\nvar current_status = data.status;\nvar denied = data.denied || 0;\nvar msgs = [];\n\n// Rule 1: Canh bao khi dat tu 80% den duoi suc chua toi da\nif (data.current >= data.max * 0.8 && data.current < data.max) {\n    msgs.push({\n        payload: 'CANH BAO: Sap day (' + data.current + '/' + data.max + ')',\n        topic: 'warning'\n    });\n}\n\n// Rule 2: Trang thai day, barie dong\nif (current_status === 'day' && prev_status !== 'day') {\n    msgs.push({\n        payload: 'CỬA HÀNG ĐÃ ĐẦY: barie chuyển sang chế độ từ chối lượt vào',\n        topic: 'full'\n    });\n}\n\n// Rule 3: Phat hien them mot luot bi tu choi\nif (denied > prev_denied) {\n    msgs.push({\n        payload: 'TỪ CHỐI LƯỢT VÀO: cửa hàng đã đầy. Tổng lượt từ chối: ' + denied,\n        topic: 'denied'\n    });\n}\n\n// Rule 4: Bao dong neu current vuot MAX do thay doi MAX tu xa\nif (current_status === 'qua_tai' && prev_status !== 'qua_tai') {\n    msgs.push({\n        payload: 'KHẨN CẤP: Quá tải! ' + data.current + '/' + data.max + ' người',\n        topic: 'critical'\n    });\n}\n\n// Rule 5: Thong bao khi tro lai an toan\nif (current_status === 'an_toan' && prev_status !== 'an_toan') {\n    msgs.push({\n        payload: 'OK: Đã trở lại an toàn (' + data.current + '/' + data.max + ')',\n        topic: 'info'\n    });\n}\n\nflow.set('prev_status', current_status);\nflow.set('prev_denied', denied);\nreturn msgs.length > 0 ? [msgs] : null;",
+        "outputs": 1,
+        "x": 340,
+        "y": 240,
+        "wires": [
+            [
+                "notification_handler",
+                "mqtt_pub_notification"
+            ]
+        ]
+    },
+    {
+        "id": "alert_handler",
+        "type": "function",
+        "z": "nhom25_tab",
+        "name": "Alert Format",
+        "func": "msg.payload = msg.payload + ' - ' + new Date().toLocaleString('vi-VN');\nreturn msg;",
+        "outputs": 1,
+        "x": 330,
+        "y": 160,
+        "wires": [
+            [
+                "notification_handler"
+            ]
+        ]
+    },
+    {
+        "id": "person_event_handler",
+        "type": "function",
+        "z": "nhom25_tab",
+        "name": "Format IN / OUT Event",
+        "func": "var e = msg.payload;\nvar label;\nif (e.direction === 'IN') label = 'KHÁCH VÀO (A→B)';\nelse if (e.direction === 'OUT') label = 'KHÁCH RA (B→A)';\nelse label = 'TỪ CHỐI VÀO - BARIE ĐÓNG';\nmsg.payload = label + ' | Hiện tại: ' + e.current + '/' + e.max + ' | Từ chối: ' + (e.denied || 0) + ' | ' + new Date().toLocaleString('vi-VN');\nmsg.topic = e.direction === 'DENIED' ? 'entry_denied' : 'person_event';\nreturn msg;",
+        "outputs": 1,
+        "x": 350,
+        "y": 200,
+        "wires": [
+            [
+                "notification_handler"
+            ]
+        ]
+    },
+    {
+        "id": "log_data",
+        "type": "function",
+        "z": "nhom25_tab",
+        "name": "Event Logger",
+        "func": "var log = flow.get('event_log') || [];\nvar data = msg.payload;\nlog.unshift({\n    time: new Date().toLocaleString('vi-VN'),\n    current: data.current,\n    in: data.in,\n    out: data.out,\n    denied: data.denied || 0,\n    gate_open: !!data.gate_open,\n    status: data.status\n});\nif (log.length > 50) log = log.slice(0, 50);\nflow.set('event_log', log);\nmsg.payload = log;\nreturn msg;",
+        "outputs": 1,
+        "x": 330,
+        "y": 320,
+        "wires": [
+            [
+                "debug_log"
+            ]
+        ]
+    },
+    {
+        "id": "notification_handler",
+        "type": "debug",
+        "z": "nhom25_tab",
+        "name": "Notifications",
+        "active": true,
+        "tosidebar": true,
+        "console": true,
+        "tostatus": true,
+        "x": 600,
+        "y": 200,
+        "wires": []
+    },
+    {
+        "id": "mqtt_pub_notification",
+        "type": "mqtt out",
+        "z": "nhom25_tab",
+        "name": "Pub Notification",
+        "topic": "nhom25/store/notification",
+        "qos": "0",
+        "retain": false,
+        "broker": "mqtt_broker",
+        "x": 620,
+        "y": 260,
+        "wires": []
+    },
+    {
+        "id": "gauge_current",
+        "type": "debug",
+        "z": "nhom25_tab",
+        "name": "Gauge Data",
+        "active": true,
+        "tosidebar": true,
+        "x": 580,
+        "y": 40,
+        "wires": []
+    },
+    {
+        "id": "chart_occupancy",
+        "type": "debug",
+        "z": "nhom25_tab",
+        "name": "Chart Data",
+        "active": true,
+        "tosidebar": true,
+        "x": 580,
+        "y": 80,
+        "wires": []
+    },
+    {
+        "id": "text_status",
+        "type": "debug",
+        "z": "nhom25_tab",
+        "name": "Status Text",
+        "active": true,
+        "tosidebar": true,
+        "x": 580,
+        "y": 120,
+        "wires": []
+    },
+    {
+        "id": "debug_log",
+        "type": "debug",
+        "z": "nhom25_tab",
+        "name": "Event Log",
+        "active": true,
+        "tosidebar": true,
+        "x": 580,
+        "y": 320,
+        "wires": []
+    },
+    {
+        "id": "cmd_reset",
+        "type": "inject",
+        "z": "nhom25_tab",
+        "name": "Reset Counter",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "payload": "reset",
+        "payloadType": "str",
+        "x": 130,
+        "y": 420,
+        "wires": [
+            [
+                "command_auth"
+            ]
+        ]
+    },
+    {
+        "id": "cmd_get_status",
+        "type": "inject",
+        "z": "nhom25_tab",
+        "name": "Get Status",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "payload": "get_status",
+        "payloadType": "str",
+        "x": 130,
+        "y": 470,
+        "wires": [
+            [
+                "command_auth"
+            ]
+        ]
+    },
+    {
+        "id": "command_auth",
+        "type": "function",
+        "z": "nhom25_tab",
+        "name": "Attach Command Token",
+        "func": "msg.payload = JSON.stringify({\n    token: 'nhom25-demo-52',\n    command: String(msg.payload),\n    source: 'node-red'\n});\nreturn msg;",
+        "outputs": 1,
+        "x": 385,
+        "y": 470,
+        "wires": [
+            [
+                "mqtt_cmd_out"
+            ]
+        ]
+    },
+    {
+        "id": "mqtt_cmd_out",
+        "type": "mqtt out",
+        "z": "nhom25_tab",
+        "name": "Send Command",
+        "topic": "nhom25/store/command",
+        "qos": "0",
+        "retain": false,
+        "broker": "mqtt_broker",
+        "x": 625,
+        "y": 470,
+        "wires": []
+    },
+    {
+        "id": "scheduled_check",
+        "type": "inject",
+        "z": "nhom25_tab",
+        "name": "Kiem tra dinh ky 30s",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "30",
+        "payload": "get_status",
+        "payloadType": "str",
+        "x": 160,
+        "y": 520,
+        "wires": [
+            [
+                "command_auth"
+            ]
+        ]
+    }
+]

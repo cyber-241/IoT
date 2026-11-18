@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BOM mô phỏng IoT - Nhóm 25</title>
+    <style>
+        :root {
+            --navy: #102a43;
+            --orange: #d97706;
+            --bg: #eef4f8;
+            --line: #d8e3ec;
+            --text: #172b3a;
+            --muted: #60758a;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            padding: 30px;
+            font-family: Inter, "Segoe UI", Arial, sans-serif;
+            color: var(--text);
+            background: radial-gradient(circle at 8% 0%, rgba(14, 165, 198, 0.12), transparent 28%), linear-gradient(180deg, #f8fbfd 0%, var(--bg) 100%);
+        }
+        .page { width: min(1500px, 100%); margin: 0 auto 34px; }
+        .hero { display: flex; justify-content: space-between; gap: 28px; align-items: flex-end; margin-bottom: 18px; padding: 0 4px; }
+        h1 { margin: 0; color: var(--navy); font-size: 34px; letter-spacing: -0.5px; }
+        .subtitle { margin: 7px 0 0; color: var(--muted); font-size: 16px; }
+        .scope { flex: 0 0 auto; padding: 10px 14px; border: 1px solid #a8d7e4; border-radius: 999px; color: #075f73; background: #e6f8fc; font-weight: 700; font-size: 14px; }
+        .table-card { background: #fff; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; box-shadow: 0 12px 30px rgba(16, 42, 67, 0.08); }
+        .table-title { display: flex; justify-content: space-between; align-items: center; gap: 20px; padding: 15px 20px; color: #fff; background: linear-gradient(100deg, var(--navy), #1e5f91); }
+        .table-title h2 { margin: 0; font-size: 20px; }
+        .table-title span { font-size: 13px; color: #d6ebfa; }
+        table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+        th { padding: 12px 13px; color: #e7f5ff; background: #183d5a; font-size: 12px; text-transform: uppercase; letter-spacing: 0.45px; text-align: left; }
+        td { padding: 13px; border-bottom: 1px solid var(--line); vertical-align: top; font-size: 13.5px; line-height: 1.4; }
+        tbody tr:nth-child(even) { background: #f7fafc; }
+        tbody tr:last-child td { border-bottom: 0; }
+        .col-no { width: 5%; text-align: center; font-weight: 800; }
+        .col-name { width: 21%; font-weight: 750; }
+        .col-layer { width: 16%; }
+        .col-spec { width: 22%; }
+        .col-role { width: 36%; }
+        .tag { display: inline-block; margin-top: 5px; padding: 3px 8px; border-radius: 999px; color: #075f73; background: #dff6fb; font-size: 11px; font-weight: 700; }
+        .tag.green { color: #066647; background: #dcfce7; }
+        .tag.orange { color: #8a4a04; background: #ffedd5; }
+        code { padding: 1px 5px; border-radius: 5px; color: #184e77; background: #e8f1f8; font-family: Consolas, monospace; font-size: 12px; }
+        .note { margin-top: 13px; padding: 12px 16px; border-left: 4px solid var(--orange); color: #68410f; background: #fff8e8; border-radius: 8px; font-size: 13.5px; line-height: 1.45; }
+        body.hardware-only #bom-software,
+        body.software-only #bom-hardware { display: none; }
+        body.hardware-only #bom-hardware,
+        body.software-only #bom-software { margin-bottom: 0; }
+        @media (max-width: 900px) { body { padding: 16px; } .hero { align-items: flex-start; flex-direction: column; } .table-card { overflow-x: auto; } table { min-width: 1050px; } }
+    </style>
+</head>
+<body>
+    <section class="page" id="bom-hardware">
+        <div class="hero">
+            <div>
+                <h1>BOM phần cứng mô phỏng</h1>
+                <p class="subtitle">Nhóm 25 · Đề tài 52</p>
+            </div>
+            
+        </div>
+        <div class="table-card">
+            <div class="table-title"><h2>Tầng thiết bị và cơ cấu chấp hành</h2></div>
+            <table>
+                <thead><tr><th class="col-no">STT</th><th class="col-name">Thành phần</th><th class="col-layer">Tầng IoT</th><th class="col-spec">Số lượng / cấu hình</th><th class="col-role">Vai trò trong hệ thống</th></tr></thead>
+                <tbody>
+                    <tr><td class="col-no">1</td><td class="col-name">ESP32 DevKit V1</td><td class="col-layer">Tầng 1 và 2<span class="tag">Edge + Network</span></td><td class="col-spec">01 bo mạch mô phỏng</td><td class="col-role">Chạy FSM đếm hai chiều, kiểm soát giới hạn, điều khiển thiết bị tại cửa và kết nối Wi-Fi/MQTT.</td></tr>
+                    <tr><td class="col-no">2</td><td class="col-name">PIR Motion Sensor</td><td class="col-layer">Tầng 1<span class="tag green">Sensing</span></td><td class="col-spec">02 cảm biến<br>PIR A: GPIO 18 · PIR B: GPIO 19</td><td class="col-role">Ngõ ra active HIGH. A đặt ngoài cửa, B đặt trong cửa. Chuỗi A→B xác nhận lượt vào, B→A xác nhận lượt ra.</td></tr>
+                    <tr><td class="col-no">3</td><td class="col-name">LCD2004 I2C</td><td class="col-layer">Tầng 1<span class="tag green">Local display</span></td><td class="col-spec">01 màn hình<br>SDA: GPIO 21 · SCL: GPIO 22</td><td class="col-role">Hiển thị tổng lượt vào, tổng lượt ra, số người hiện tại, MAX và trạng thái an toàn/đầy/quá tải.</td></tr>
+                    <tr><td class="col-no">4</td><td class="col-name">LED xanh và LED đỏ</td><td class="col-layer">Tầng 1<span class="tag green">Status output</span></td><td class="col-spec">02 LED<br>Xanh: GPIO 4 · Đỏ: GPIO 5</td><td class="col-role">LED xanh báo an toàn. LED đỏ báo đầy hoặc quá tải và sáng khi hệ thống từ chối lượt vào.</td></tr>
+                    <tr><td class="col-no">5</td><td class="col-name">Piezo Buzzer</td><td class="col-layer">Tầng 1<span class="tag orange">Alert output</span></td><td class="col-spec">01 còi · GPIO 15</td><td class="col-role">Bíp xác nhận thao tác và phát cảnh báo khi cửa hàng đầy, quá tải hoặc có lượt vào bị từ chối.</td></tr>
+                    <tr><td class="col-no">6</td><td class="col-name">Servo barie</td><td class="col-layer">Tầng 1<span class="tag orange">Access control</span></td><td class="col-spec">01 servo · GPIO 13<br>Đóng 0° · Mở 90°</td><td class="col-role">Mở khi còn chỗ và phát hiện chuỗi hợp lệ. Giữ đóng khi đạt MAX hoặc khi từ chối lượt vào.</td></tr>
+                    <tr><td class="col-no">7</td><td class="col-name">Điện trở 220 Ω</td><td class="col-layer">Tầng 1<span class="tag green">Protection</span></td><td class="col-spec">02 điện trở</td><td class="col-role">Mắc nối tiếp với hai LED để hạn dòng trong sơ đồ mô phỏng.</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="page" id="bom-software">
+        <div class="hero">
+            <div><h1>BOM phần mềm và dịch vụ</h1></div>
+            
+        </div>
+        <div class="table-card">
+            <div class="table-title"><h2>Môi trường phát triển, middleware và ứng dụng</h2></div>
+            <table>
+                <thead><tr><th class="col-no">STT</th><th class="col-name">Công cụ / dịch vụ</th><th class="col-layer">Tầng IoT</th><th class="col-spec">Phiên bản / chuẩn</th><th class="col-role">Vai trò trong hệ thống</th></tr></thead>
+                <tbody>
+                    <tr><td class="col-no">8</td><td class="col-name">VS Code + PlatformIO + Wokwi Simulator</td><td class="col-layer">Môi trường phát triển<span class="tag">Build + Simulation</span></td><td class="col-spec">ESP32 Arduino framework<br>Wokwi for VS Code</td><td class="col-role">Biên dịch firmware, nạp <code>firmware.bin</code> và chạy toàn bộ mạch mô phỏng ngay trong VS Code.</td></tr>
+                    <tr><td class="col-no">9</td><td class="col-name">HiveMQ Public Broker</td><td class="col-layer">Tầng 2<span class="tag">MQTT broker</span></td><td class="col-spec"><code>broker.hivemq.com</code><br>TCP 1883 · WSS 8884/mqtt</td><td class="col-role">Trung chuyển telemetry, event, alert, notification và command giữa ESP32, Node-RED và dashboard.</td></tr>
+                    <tr><td class="col-no">10</td><td class="col-name">Node-RED</td><td class="col-layer">Tầng 3<span class="tag">Middleware</span></td><td class="col-spec">Node-RED 5.0.9<br>MQTT client</td><td class="col-role">Parse JSON, ghi log, chạy 5 quy tắc cảnh báo và gắn token cho command trước khi gửi xuống ESP32.</td></tr>
+                    <tr><td class="col-no">11</td><td class="col-name">Dashboard 3D</td><td class="col-layer">Tầng 4<span class="tag orange">Web application</span></td><td class="col-spec">HTML/CSS/JavaScript<br>Three.js + MQTT.js</td><td class="col-role">Hiển thị realtime số người, PIR, FSM, barie và cảnh báo. Gửi lệnh reset, MAX, còi và mô phỏng vào/ra qua MQTT WebSocket.</td></tr>
+                    <tr><td class="col-no">12</td><td class="col-name">Thư viện firmware và bộ kiểm thử</td><td class="col-layer">Hỗ trợ phát triển<span class="tag green">Libraries + QA</span></td><td class="col-spec">LiquidCrystal_I2C · PubSubClient<br>ArduinoJson · ESP32Servo · Node.js</td><td class="col-role">Cung cấp giao tiếp thiết bị/MQTT/JSON/servo và chạy regression tự động 14/14 ca cho tuần 9.</td></tr>
+                </tbody>
+            </table>
+        </div>
+        
+    </section>
+    <script>
+        const view = new URLSearchParams(window.location.search).get("view");
+        if (view === "hardware") document.body.classList.add("hardware-only");
+        if (view === "software") document.body.classList.add("software-only");
+    </script>
+</body>
+</html>

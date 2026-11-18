@@ -1,0 +1,4 @@
+2026-10-24T10:24:12.631Z DAT 1/4: Ket noi broker va Subscribe telemetry/event/alert thanh cong.
+2026-10-24T10:24:13.179Z DAT 2/4: Publish command co token va nhan telemetry. uptime_ms=19790.
+2026-10-24T10:24:13.881Z DAT 3/4: ESP32 tu choi command khong co token.
+2026-10-24T10:24:16.006Z DAT 4/4: ESP32 tu ket noi lai MQTT va tiep tuc Publish. uptime_ms=21838.

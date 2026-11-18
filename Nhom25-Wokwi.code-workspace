@@ -1,0 +1,11 @@
+{
+  "folders": [
+    {
+      "name": "Nhom25 - Wokwi",
+      "path": "C:\\Users\\Admin\\wokwi-nhom25"
+    }
+  ],
+  "settings": {
+    "platformio-ide.disablePIOHomeStartup": true
+  }
+}

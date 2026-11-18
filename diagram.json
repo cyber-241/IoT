@@ -1,0 +1,281 @@
+{
+  "version": 1,
+  "author": "Nhom 25 - De tai 52",
+  "editor": "wokwi",
+  "parts": [
+    {
+      "type": "board-esp32-devkit-c-v4",
+      "id": "esp",
+      "top": 0,
+      "left": 0,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-lcd2004",
+      "id": "lcd",
+      "top": 100,
+      "left": 220,
+      "attrs": {
+        "pins": "i2c"
+      }
+    },
+    {
+      "type": "wokwi-pir-motion-sensor",
+      "id": "pir_a",
+      "top": -92,
+      "left": 130,
+      "attrs": {
+        "delayTime": "0.5",
+        "inhibitTime": "0.1",
+        "retrigger": "0"
+      }
+    },
+    {
+      "type": "wokwi-pir-motion-sensor",
+      "id": "pir_b",
+      "top": -92,
+      "left": 300,
+      "attrs": {
+        "delayTime": "0.5",
+        "inhibitTime": "0.1",
+        "retrigger": "0"
+      }
+    },
+    {
+      "type": "wokwi-servo",
+      "id": "gate_servo",
+      "top": -5,
+      "left": 470,
+      "attrs": {
+        "horn": "single",
+        "hornColor": "#facc15"
+      }
+    },
+    {
+      "type": "wokwi-buzzer",
+      "id": "buzzer",
+      "top": 170,
+      "left": 0,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led_red",
+      "top": 120,
+      "left": 50,
+      "attrs": {
+        "color": "red"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led_green",
+      "top": 160,
+      "left": 50,
+      "attrs": {
+        "color": "green"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r_red",
+      "top": 150,
+      "left": 50,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r_green",
+      "top": 190,
+      "left": 50,
+      "attrs": {
+        "value": "220"
+      }
+    }
+  ],
+  "connections": [
+    [
+      "esp:TX",
+      "$serialMonitor:RX",
+      "",
+      []
+    ],
+    [
+      "esp:RX",
+      "$serialMonitor:TX",
+      "",
+      []
+    ],
+    [
+      "esp:GND.1",
+      "lcd:GND",
+      "black",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "esp:3V3",
+      "lcd:VCC",
+      "red",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "esp:21",
+      "lcd:SDA",
+      "green",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "esp:22",
+      "lcd:SCL",
+      "blue",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "esp:3V3",
+      "pir_a:VCC",
+      "red",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "esp:GND.1",
+      "pir_a:GND",
+      "black",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "esp:18",
+      "pir_a:OUT",
+      "orange",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "esp:3V3",
+      "pir_b:VCC",
+      "red",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "esp:GND.1",
+      "pir_b:GND",
+      "black",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "esp:19",
+      "pir_b:OUT",
+      "yellow",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "esp:5V",
+      "gate_servo:V+",
+      "red",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "esp:GND.2",
+      "gate_servo:GND",
+      "black",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "esp:13",
+      "gate_servo:PWM",
+      "gold",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "esp:GND.2",
+      "buzzer:1",
+      "black",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "esp:15",
+      "buzzer:2",
+      "purple",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "esp:GND.2",
+      "led_red:C",
+      "black",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "esp:5",
+      "r_red:1",
+      "red",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "r_red:2",
+      "led_red:A",
+      "red",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "esp:GND.2",
+      "led_green:C",
+      "black",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "esp:4",
+      "r_green:1",
+      "green",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "r_green:2",
+      "led_green:A",
+      "green",
+      [
+        "v0"
+      ]
+    ]
+  ],
+  "dependencies": {}
+}

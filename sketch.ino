@@ -1,0 +1,622 @@
+#include <Wire.h>
+#include <LiquidCrystal_I2C.h>
+#include <WiFi.h>
+#include <PubSubClient.h>
+#include <ArduinoJson.h>
+#include <ESP32Servo.h>
+
+LiquidCrystal_I2C lcd(0x27, 20, 4);
+
+// Hai PIR trong Wokwi: OUT = HIGH khi phat hien chuyen dong.
+// A dat phia ngoai cua, B dat phia trong cua.
+#define PIR_A_PIN 18
+#define PIR_B_PIN 19
+#define GREEN_LED_PIN 4
+#define RED_LED_PIN 5
+#define BUZZER_PIN 15
+#define SERVO_PIN 13
+
+const int SENSOR_ACTIVE_LEVEL = HIGH;
+const unsigned long SENSOR_DEBOUNCE_MS = 40;
+const unsigned long SEQUENCE_TIMEOUT_MS = 8000;
+const unsigned long CLEAR_TIMEOUT_MS = 6000;
+const int GATE_CLOSED_ANGLE = 0;
+const int GATE_OPEN_ANGLE = 90;
+
+int MAX_PEOPLE = 5;
+int current_people = 0;
+int total_in = 0;
+int total_out = 0;
+int denied_entries = 0;
+bool updateLCDFlag = true;
+bool gate_open = false;
+
+enum RemoteDemoMode {
+  REMOTE_DEMO_NONE,
+  REMOTE_DEMO_IN,
+  REMOTE_DEMO_OUT,
+  REMOTE_DEMO_A_ONLY,
+  REMOTE_DEMO_B_ONLY
+};
+RemoteDemoMode remoteDemoMode = REMOTE_DEMO_NONE;
+uint8_t remoteDemoStage = 0;
+unsigned long remoteDemoNextAt = 0;
+bool virtualSensorA = false;
+bool virtualSensorB = false;
+
+Servo gateServo;
+
+enum FsmState {
+  IDLE,
+  A_FIRST,
+  B_FIRST,
+  IN_CONFIRMED,
+  OUT_CONFIRMED,
+  ENTRY_DENIED,
+  BOTH_BLOCKED
+};
+
+FsmState fsmState = IDLE;
+unsigned long fsmChangedAt = 0;
+
+struct DebouncedSensor {
+  uint8_t pin;
+  bool rawActive;
+  bool active;
+  unsigned long rawChangedAt;
+};
+
+DebouncedSensor sensorA = {PIR_A_PIN, false, false, 0};
+DebouncedSensor sensorB = {PIR_B_PIN, false, false, 0};
+
+const char* ssid = "Wokwi-GUEST";
+const char* password = "";
+const char* mqtt_server = "broker.hivemq.com";
+
+const char* TOPIC_DATA = "nhom25/store/data";
+const char* TOPIC_EVENT = "nhom25/store/event";
+const char* TOPIC_ALERT = "nhom25/store/alert";
+const char* TOPIC_COMMAND = "nhom25/store/command";
+const char* COMMAND_TOKEN = "nhom25-demo-52";
+
+WiFiClient espClient;
+PubSubClient client(espClient);
+
+unsigned long lastPublish = 0;
+unsigned long lastMqttAttempt = 0;
+unsigned long lastWifiAttempt = 0;
+bool reconnectTestPending = false;
+const unsigned long PUBLISH_INTERVAL_MS = 2000;
+const unsigned long MQTT_RETRY_MS = 5000;
+const unsigned long WIFI_RETRY_MS = 10000;
+
+enum BuzzerMode { BUZZER_IDLE, BUZZER_BEEP, BUZZER_ALARM };
+BuzzerMode buzzerMode = BUZZER_IDLE;
+unsigned long buzzerNextAt = 0;
+uint8_t alarmStep = 0;
+
+const uint16_t ALARM_DURATION[] = {200, 100, 200, 100, 200, 100, 800};
+const uint16_t ALARM_FREQUENCY[] = {2000, 0, 2000, 0, 2000, 0, 2500};
+const uint8_t ALARM_STEP_COUNT = sizeof(ALARM_DURATION) / sizeof(ALARM_DURATION[0]);
+
+const char* fsmName() {
+  switch (fsmState) {
+    case IDLE: return "IDLE";
+    case A_FIRST: return "A_FIRST";
+    case B_FIRST: return "B_FIRST";
+    case IN_CONFIRMED: return "IN_CONFIRMED";
+    case OUT_CONFIRMED: return "OUT_CONFIRMED";
+    case ENTRY_DENIED: return "ENTRY_DENIED";
+    case BOTH_BLOCKED: return "BOTH_BLOCKED";
+  }
+  return "UNKNOWN";
+}
+
+const char* capacityStatus() {
+  if (current_people > MAX_PEOPLE) return "qua_tai";
+  if (current_people == MAX_PEOPLE) return "day";
+  return "an_toan";
+}
+
+void setFsmState(FsmState nextState) {
+  fsmState = nextState;
+  fsmChangedAt = millis();
+  Serial.print("FSM -> ");
+  Serial.println(fsmName());
+}
+
+void setGate(bool open) {
+  if (gate_open == open) return;
+  gate_open = open;
+  gateServo.write(open ? GATE_OPEN_ANGLE : GATE_CLOSED_ANGLE);
+  Serial.print("BARIE -> ");
+  Serial.println(open ? "MO" : "DONG");
+}
+
+void startBeep(unsigned long durationMs = 80, unsigned int frequency = 1200) {
+  buzzerMode = BUZZER_BEEP;
+  tone(BUZZER_PIN, frequency);
+  buzzerNextAt = millis() + durationMs;
+}
+
+void startAlarm() {
+  buzzerMode = BUZZER_ALARM;
+  alarmStep = 0;
+  tone(BUZZER_PIN, ALARM_FREQUENCY[alarmStep]);
+  buzzerNextAt = millis() + ALARM_DURATION[alarmStep];
+}
+
+void stopBuzzer() {
+  noTone(BUZZER_PIN);
+  buzzerMode = BUZZER_IDLE;
+}
+
+void updateBuzzer() {
+  if (buzzerMode == BUZZER_IDLE || (long)(millis() - buzzerNextAt) < 0) return;
+
+  if (buzzerMode == BUZZER_BEEP) {
+    stopBuzzer();
+    return;
+  }
+
+  alarmStep++;
+  if (alarmStep >= ALARM_STEP_COUNT) {
+    stopBuzzer();
+    return;
+  }
+
+  if (ALARM_FREQUENCY[alarmStep] == 0) noTone(BUZZER_PIN);
+  else tone(BUZZER_PIN, ALARM_FREQUENCY[alarmStep]);
+  buzzerNextAt = millis() + ALARM_DURATION[alarmStep];
+}
+
+bool readSensorActive(uint8_t pin) {
+  return digitalRead(pin) == SENSOR_ACTIVE_LEVEL;
+}
+
+bool updateSensor(DebouncedSensor& sensor) {
+  bool rawNow = readSensorActive(sensor.pin);
+  unsigned long now = millis();
+
+  if (rawNow != sensor.rawActive) {
+    sensor.rawActive = rawNow;
+    sensor.rawChangedAt = now;
+  }
+
+  if (sensor.active != sensor.rawActive && now - sensor.rawChangedAt >= SENSOR_DEBOUNCE_MS) {
+    sensor.active = sensor.rawActive;
+    return true;
+  }
+  return false;
+}
+
+bool effectiveSensorA() {
+  return sensorA.active || virtualSensorA;
+}
+
+bool effectiveSensorB() {
+  return sensorB.active || virtualSensorB;
+}
+
+void publishAll() {
+  if (!client.connected()) return;
+
+  StaticJsonDocument<384> doc;
+  doc["current"] = current_people;
+  doc["in"] = total_in;
+  doc["out"] = total_out;
+  doc["denied"] = denied_entries;
+  doc["max"] = MAX_PEOPLE;
+  doc["status"] = capacityStatus();
+  doc["sensor_a"] = effectiveSensorA();
+  doc["sensor_b"] = effectiveSensorB();
+  doc["fsm"] = fsmName();
+  doc["gate_open"] = gate_open;
+  doc["gate_angle"] = gate_open ? GATE_OPEN_ANGLE : GATE_CLOSED_ANGLE;
+  doc["uptime_ms"] = millis();
+
+  char buffer[384];
+  serializeJson(doc, buffer);
+  client.publish(TOPIC_DATA, buffer);
+
+  client.publish("nhom25/store/current", String(current_people).c_str());
+  client.publish("nhom25/store/in", String(total_in).c_str());
+  client.publish("nhom25/store/out", String(total_out).c_str());
+  client.publish("nhom25/store/denied", String(denied_entries).c_str());
+  client.publish("nhom25/store/max", String(MAX_PEOPLE).c_str());
+  client.publish("nhom25/store/status", capacityStatus());
+}
+
+void publishPersonEvent(const char* direction) {
+  if (!client.connected()) return;
+
+  StaticJsonDocument<256> doc;
+  doc["direction"] = direction;
+  doc["current"] = current_people;
+  doc["in"] = total_in;
+  doc["out"] = total_out;
+  doc["denied"] = denied_entries;
+  doc["max"] = MAX_PEOPLE;
+  doc["status"] = capacityStatus();
+  doc["gate_open"] = gate_open;
+  doc["uptime_ms"] = millis();
+
+  char buffer[256];
+  serializeJson(doc, buffer);
+  client.publish(TOPIC_EVENT, buffer);
+}
+
+void cancelRemoteDemo() {
+  remoteDemoMode = REMOTE_DEMO_NONE;
+  remoteDemoStage = 0;
+  virtualSensorA = false;
+  virtualSensorB = false;
+}
+
+void startRemoteDemo(RemoteDemoMode mode) {
+  if (remoteDemoMode != REMOTE_DEMO_NONE || fsmState != IDLE ||
+      sensorA.active || sensorB.active) {
+    Serial.println("MO PHONG TU XA BI TU CHOI: He thong dang ban.");
+    if (client.connected()) client.publish(TOPIC_ALERT, "SIMULATION_BUSY: Hay cho chuoi hien tai ket thuc.");
+    return;
+  }
+
+  if (mode == REMOTE_DEMO_OUT && current_people == 0) {
+    Serial.println("MO PHONG RA BI TU CHOI: Cua hang dang rong.");
+    if (client.connected()) client.publish(TOPIC_ALERT, "SIMULATION_OUT_IGNORED: So nguoi hien tai bang 0.");
+    return;
+  }
+
+  remoteDemoMode = mode;
+  remoteDemoStage = 0;
+  virtualSensorA = mode == REMOTE_DEMO_IN || mode == REMOTE_DEMO_A_ONLY;
+  virtualSensorB = mode == REMOTE_DEMO_OUT || mode == REMOTE_DEMO_B_ONLY;
+  remoteDemoNextAt = millis() + (mode == REMOTE_DEMO_A_ONLY || mode == REMOTE_DEMO_B_ONLY ? 500 : 650);
+
+  if (mode == REMOTE_DEMO_IN) Serial.println("MQTT DEMO: Bat dau chuoi A -> B");
+  else if (mode == REMOTE_DEMO_OUT) Serial.println("MQTT DEMO: Bat dau chuoi B -> A");
+  else if (mode == REMOTE_DEMO_A_ONLY) Serial.println("MQTT TEST: Chi kich hoat PIR A de kiem tra timeout");
+  else Serial.println("MQTT TEST: Chi kich hoat PIR B de kiem tra timeout");
+  publishAll();
+}
+
+bool updateRemoteDemo() {
+  if (remoteDemoMode == REMOTE_DEMO_NONE ||
+      (long)(millis() - remoteDemoNextAt) < 0) return false;
+
+  if (remoteDemoMode == REMOTE_DEMO_A_ONLY || remoteDemoMode == REMOTE_DEMO_B_ONLY) {
+    virtualSensorA = false;
+    virtualSensorB = false;
+    remoteDemoMode = REMOTE_DEMO_NONE;
+    return true;
+  }
+
+  remoteDemoStage++;
+  if (remoteDemoStage == 1) {
+    // Nguoi dang di qua giua hai PIR: ca hai cung HIGH trong thoi gian ngan.
+    virtualSensorA = true;
+    virtualSensorB = true;
+    remoteDemoNextAt = millis() + 350;
+  } else if (remoteDemoStage == 2) {
+    // Cam bien dau tien nha, cam bien thu hai van con nhan chuyen dong.
+    virtualSensorA = remoteDemoMode == REMOTE_DEMO_OUT;
+    virtualSensorB = remoteDemoMode == REMOTE_DEMO_IN;
+    remoteDemoNextAt = millis() + 650;
+  } else {
+    virtualSensorA = false;
+    virtualSensorB = false;
+    remoteDemoMode = REMOTE_DEMO_NONE;
+  }
+  return true;
+}
+
+void mqttCallback(char* topic, byte* payload, unsigned int length) {
+  String message;
+  for (unsigned int i = 0; i < length; i++) message += (char)payload[i];
+
+  Serial.print("MQTT nhan: [");
+  Serial.print(topic);
+  Serial.print("] ");
+  Serial.println(message);
+
+  if (String(topic) != TOPIC_COMMAND) return;
+
+  // Lenh dieu khien phai la JSON co token. Day la lop phan quyen co ban
+  // cho mo phong tren public broker, khong thay the bao mat production.
+  StaticJsonDocument<256> commandDoc;
+  DeserializationError commandError = deserializeJson(commandDoc, message);
+  if (commandError) {
+    Serial.println("TU CHOI: Command khong phai JSON hop le.");
+    client.publish(TOPIC_ALERT, "UNAUTHORIZED_COMMAND: Dinh dang command khong hop le.");
+    return;
+  }
+
+  const char* receivedToken = commandDoc["token"] | "";
+  const char* receivedCommand = commandDoc["command"] | "";
+  if (String(receivedToken) != COMMAND_TOKEN) {
+    Serial.println("TU CHOI: Sai command token.");
+    client.publish(TOPIC_ALERT, "UNAUTHORIZED_COMMAND: Sai token dieu khien.");
+    return;
+  }
+
+  message = String(receivedCommand);
+  Serial.print("Command da xac thuc: ");
+  Serial.println(message);
+
+  if (message == "reset") {
+    cancelRemoteDemo();
+    current_people = 0;
+    total_in = 0;
+    total_out = 0;
+    denied_entries = 0;
+    setGate(false);
+    setFsmState(IDLE);
+    updateLCDFlag = true;
+    startBeep(120);
+    publishAll();
+  } else if (message.startsWith("set_max:")) {
+    int newMax = message.substring(8).toInt();
+    if (newMax > 0 && newMax <= 100) {
+      MAX_PEOPLE = newMax;
+      updateLCDFlag = true;
+      startBeep(120);
+      publishAll();
+    }
+  } else if (message == "buzzer_on") {
+    startBeep(500, 1500);
+  } else if (message == "buzzer_off") {
+    stopBuzzer();
+  } else if (message == "get_status") {
+    publishAll();
+  } else if (message == "simulate_in") {
+    startRemoteDemo(REMOTE_DEMO_IN);
+  } else if (message == "simulate_out") {
+    startRemoteDemo(REMOTE_DEMO_OUT);
+  } else if (message == "simulate_timeout_a") {
+    startRemoteDemo(REMOTE_DEMO_A_ONLY);
+  } else if (message == "simulate_timeout_b") {
+    startRemoteDemo(REMOTE_DEMO_B_ONLY);
+  } else if (message == "test_mqtt_reconnect") {
+    reconnectTestPending = true;
+    client.publish(TOPIC_ALERT, "RECONNECT_TEST: ESP32 chu dong ngat MQTT de kiem tra tu ket noi lai.");
+    client.disconnect();
+    lastMqttAttempt = millis() - MQTT_RETRY_MS;
+  }
+}
+
+void beginWifi() {
+  Serial.print("Ket noi WiFi");
+  WiFi.begin(ssid, password);
+  unsigned long startedAt = millis();
+  while (WiFi.status() != WL_CONNECTED && millis() - startedAt < 15000) {
+    delay(250);
+    Serial.print(".");
+  }
+
+  if (WiFi.status() == WL_CONNECTED) {
+    Serial.print("\nWiFi OK, IP: ");
+    Serial.println(WiFi.localIP());
+  } else {
+    Serial.println("\nWiFi chua san sang, se thu lai trong loop().");
+  }
+}
+
+void ensureWifi() {
+  if (WiFi.status() == WL_CONNECTED) return;
+  unsigned long now = millis();
+  if (now - lastWifiAttempt < WIFI_RETRY_MS) return;
+  lastWifiAttempt = now;
+  WiFi.disconnect();
+  WiFi.begin(ssid, password);
+}
+
+void ensureMqtt() {
+  if (WiFi.status() != WL_CONNECTED || client.connected()) return;
+  unsigned long now = millis();
+  if (now - lastMqttAttempt < MQTT_RETRY_MS) return;
+  lastMqttAttempt = now;
+
+  String clientId = "ESP32-Nhom25-" + String(random(0xffff), HEX);
+  Serial.print("Ket noi MQTT...");
+  if (client.connect(clientId.c_str())) {
+    Serial.println("Thanh cong");
+    client.subscribe(TOPIC_COMMAND);
+    publishAll();
+    if (reconnectTestPending) {
+      client.publish(TOPIC_ALERT, "RECONNECT_TEST_OK: ESP32 da ket noi lai MQTT va tiep tuc publish.");
+      reconnectTestPending = false;
+    }
+  } else {
+    Serial.print("Loi rc=");
+    Serial.println(client.state());
+  }
+}
+
+void updateDisplay() {
+  lcd.clear();
+  lcd.setCursor(0, 0); lcd.print("Khach vao: "); lcd.print(total_in);
+  lcd.setCursor(0, 1); lcd.print("Khach ra:  "); lcd.print(total_out);
+  lcd.setCursor(0, 2); lcd.print("Hien tai:  "); lcd.print(current_people);
+  lcd.setCursor(14, 2); lcd.print("/"); lcd.print(MAX_PEOPLE);
+  lcd.setCursor(0, 3);
+
+  if (current_people > MAX_PEOPLE) {
+    digitalWrite(RED_LED_PIN, HIGH);
+    digitalWrite(GREEN_LED_PIN, LOW);
+    lcd.print("TT: QUA TAI!");
+  } else if (current_people == MAX_PEOPLE) {
+    digitalWrite(RED_LED_PIN, HIGH);
+    digitalWrite(GREEN_LED_PIN, LOW);
+    lcd.print("DAY - TU CHOI:");
+    lcd.print(denied_entries);
+  } else {
+    digitalWrite(RED_LED_PIN, LOW);
+    digitalWrite(GREEN_LED_PIN, HIGH);
+    lcd.print("TT: AN TOAN");
+  }
+}
+
+void handleIn() {
+  total_in++;
+  current_people++;
+  updateLCDFlag = true;
+
+  Serial.println("SU KIEN: A -> B, CO NGUOI DI VAO");
+  if (current_people > MAX_PEOPLE) {
+    startAlarm();
+    if (client.connected()) client.publish(TOPIC_ALERT, "QUA TAI: So nguoi da vuot gioi han!");
+  } else {
+    startBeep();
+  }
+
+  publishPersonEvent("IN");
+  publishAll();
+}
+
+void handleDeniedEntry() {
+  denied_entries++;
+  updateLCDFlag = true;
+  setGate(false);
+  startAlarm();
+
+  Serial.println("TU CHOI: Cua hang da day, barie giu dong.");
+  if (client.connected()) {
+    client.publish(TOPIC_ALERT, "ENTRY_DENIED: Cua hang da day, khong cho vao!");
+  }
+  publishPersonEvent("DENIED");
+  publishAll();
+}
+
+void handleOut() {
+  if (current_people == 0) {
+    Serial.println("BO QUA: Nhan su kien RA khi cua hang dang rong.");
+    return;
+  }
+
+  total_out++;
+  current_people--;
+  updateLCDFlag = true;
+  startBeep();
+  Serial.println("SU KIEN: B -> A, CO NGUOI DI RA");
+  publishPersonEvent("OUT");
+  publishAll();
+}
+
+void processDirection(bool a, bool b) {
+  unsigned long elapsed = millis() - fsmChangedAt;
+
+  switch (fsmState) {
+    case IDLE:
+      if (a && b) setFsmState(BOTH_BLOCKED);
+      else if (a) {
+        if (current_people >= MAX_PEOPLE) {
+          handleDeniedEntry();
+          setFsmState(ENTRY_DENIED);
+        } else {
+          setGate(true);
+          setFsmState(A_FIRST);
+        }
+      } else if (b) {
+        setGate(true);
+        setFsmState(B_FIRST);
+      }
+      break;
+
+    case A_FIRST:
+      if (b) {
+        handleIn();
+        setFsmState(IN_CONFIRMED);
+      } else if (elapsed > SEQUENCE_TIMEOUT_MS) {
+        Serial.println("TIMEOUT A: Khong du chuoi A -> B, khong dem.");
+        setGate(false);
+        setFsmState(a ? BOTH_BLOCKED : IDLE);
+      }
+      break;
+
+    case B_FIRST:
+      if (a) {
+        handleOut();
+        setFsmState(OUT_CONFIRMED);
+      } else if (elapsed > SEQUENCE_TIMEOUT_MS) {
+        Serial.println("TIMEOUT B: Khong du chuoi B -> A, khong dem.");
+        setGate(false);
+        setFsmState(b ? BOTH_BLOCKED : IDLE);
+      }
+      break;
+
+    case IN_CONFIRMED:
+    case OUT_CONFIRMED:
+    case ENTRY_DENIED:
+    case BOTH_BLOCKED:
+      if (!a && !b) {
+        setGate(false);
+        setFsmState(IDLE);
+      }
+      else if (elapsed > CLEAR_TIMEOUT_MS) {
+        Serial.println("RESET FSM: Cam bien bi giu qua lau.");
+        setGate(false);
+        // Neu PIR van HIGH thi cho no nha het, tranh dem hoac tu choi lap lai.
+        setFsmState((a || b) ? BOTH_BLOCKED : IDLE);
+      }
+      break;
+  }
+}
+
+void setup() {
+  Serial.begin(115200);
+  lcd.init();
+  lcd.backlight();
+
+  pinMode(PIR_A_PIN, INPUT);
+  pinMode(PIR_B_PIN, INPUT);
+  pinMode(GREEN_LED_PIN, OUTPUT);
+  pinMode(RED_LED_PIN, OUTPUT);
+  pinMode(BUZZER_PIN, OUTPUT);
+
+  gateServo.setPeriodHertz(50);
+  gateServo.attach(SERVO_PIN, 500, 2400);
+  gateServo.write(GATE_CLOSED_ANGLE);
+  gate_open = false;
+
+  sensorA.rawActive = sensorA.active = readSensorActive(sensorA.pin);
+  sensorB.rawActive = sensorB.active = readSensorActive(sensorB.pin);
+  sensorA.rawChangedAt = sensorB.rawChangedAt = millis();
+  fsmChangedAt = millis();
+
+  lcd.clear();
+  lcd.setCursor(1, 0); lcd.print("NHOM 25 - DE TAI 52");
+  lcd.setCursor(1, 1); lcd.print("DEM KHACH A <-> B");
+
+  beginWifi();
+  client.setServer(mqtt_server, 1883);
+  client.setCallback(mqttCallback);
+  updateDisplay();
+}
+
+void loop() {
+  ensureWifi();
+  ensureMqtt();
+  if (client.connected()) client.loop();
+
+  updateBuzzer();
+  bool remoteDemoChanged = updateRemoteDemo();
+
+  bool sensorAChanged = updateSensor(sensorA);
+  bool sensorBChanged = updateSensor(sensorB);
+  processDirection(effectiveSensorA(), effectiveSensorB());
+
+  if (sensorAChanged || sensorBChanged || remoteDemoChanged) publishAll();
+
+  if (updateLCDFlag) {
+    updateDisplay();
+    updateLCDFlag = false;
+  }
+
+  unsigned long now = millis();
+  if (now - lastPublish >= PUBLISH_INTERVAL_MS) {
+    lastPublish = now;
+    publishAll();
+  }
+
+  delay(10);
+}
