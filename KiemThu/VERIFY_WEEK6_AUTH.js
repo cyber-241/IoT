@@ -2,7 +2,7 @@ const fs = require("fs");
 const path = require("path");
 const mqtt = require("../.node-red-runtime/node_modules/mqtt");
 
-const ROOT = "nhom25/store/";
+const ROOT = "huit/2026/nhom25/detai52/store/";
 const TOKEN = "nhom25-demo-52";
 const lines = [];
 

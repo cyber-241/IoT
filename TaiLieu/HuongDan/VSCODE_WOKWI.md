@@ -12,11 +12,17 @@ Máy hiện tại đã cài cả ba extension. Nếu VS Code hiện **Restricted
 
 ## 1.1. Mở đúng đường dẫn không dấu
 
-Toolchain ESP32 trên Windows không build được khi đường dẫn chứa dấu tiếng Việt. Một Junction đã được tạo tại:
+Toolchain ESP32 trên Windows có thể lỗi khi đường dẫn chứa dấu tiếng Việt. Chạy script sau một lần:
 
-`C:\Users\Admin\wokwi-nhom25`
+```powershell
+powershell -ExecutionPolicy Bypass -File .\SETUP_PROJECT.ps1
+```
 
-Hãy mở file `Nhom25-Wokwi.code-workspace`, hoặc dùng **File → Open Folder** và mở đúng thư mục trên. Đây chỉ là đường dẫn tắt trỏ tới thư mục `DoAn` hiện tại, không phải bản sao; sửa file ở một bên thì bên còn lại cũng thay đổi ngay.
+Script tạo Junction theo tài khoản Windows hiện tại tại:
+
+`%USERPROFILE%\wokwi-nhom25`
+
+Hãy dùng **File → Open Folder** và mở thư mục junction trên, sau đó có thể mở `Nhom25-Wokwi.code-workspace`. Đây chỉ là đường dẫn tắt trỏ tới thư mục đồ án hiện tại, không phải bản sao; sửa file ở một bên thì bên còn lại cũng thay đổi ngay.
 
 ## 2. Kích hoạt Wokwi lần đầu
 
@@ -39,7 +45,7 @@ node .\KiemThu\VERIFY_WEEK4_MQTT.js
 
 Kết quả đạt phải có đủ bốn dòng `DAT 1/4` đến `DAT 4/4`.
 
-1. Mở thư mục `C:\Users\Admin\wokwi-nhom25` trong VS Code, không chỉ mở riêng một file.
+1. Mở thư mục `%USERPROFILE%\wokwi-nhom25` trong VS Code, không chỉ mở riêng một file.
 2. Nhấn biểu tượng PlatformIO hình đầu người ngoài hành tinh ở thanh bên trái.
 3. Chọn **Project Tasks → esp32dev → General → Build**.
 4. Chờ terminal báo `SUCCESS`.
@@ -55,7 +61,7 @@ Có thể dùng dấu tích ✓ của PlatformIO ở thanh trạng thái dưới
 
 Mỗi khi sửa `sketch.ino`, hãy **Build lại trước**, sau đó Wokwi sẽ nạp lại firmware mới.
 
-Nếu PlatformIO báo lỗi đường dẫn có ký tự lạ như `N\xe3m` hoặc `K?`, nghĩa là VS Code đang mở đường dẫn gốc có dấu. Đóng workspace đó và mở lại bằng `C:\Users\Admin\wokwi-nhom25`.
+Nếu PlatformIO báo lỗi đường dẫn có ký tự lạ như `N\xe3m` hoặc `K?`, nghĩa là VS Code đang mở đường dẫn gốc có dấu. Đóng workspace đó và mở lại bằng `%USERPROFILE%\wokwi-nhom25`.
 
 ## 5. Mở dashboard 3D
 

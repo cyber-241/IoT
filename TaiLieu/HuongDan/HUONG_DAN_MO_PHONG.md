@@ -56,25 +56,35 @@ Trạng thái `QUÁ TẢI` chỉ còn dùng cho trường hợp quản trị vi�
 
 ## 4. Chạy giao diện 3D trong VS Code
 
-1. Mở đường dẫn không dấu `C:\Users\Admin\wokwi-nhom25` bằng VS Code. Đây là Junction trỏ tới đúng thư mục đồ án, không tạo bản sao code.
-2. Nếu góc dưới trái đang hiện **Restricted Mode**, bấm vào đó và chọn **Trust** cho thư mục đồ án.
-3. Cài extension **Live Preview** của Microsoft (có dấu xác minh màu xanh). Không cài Five Server đang có nhãn `retired`.
-4. Mở `dashboard_3d.html`, nhấn chuột phải và chọn **Show Preview**, hoặc nhấn biểu tượng Preview ở góc trên phải.
-5. Giữ mô phỏng Wokwi đang chạy để dashboard nhận dữ liệu MQTT.
+1. Nếu chưa chạy trên máy này, chạy `powershell -ExecutionPolicy Bypass -File .\SETUP_PROJECT.ps1`.
+2. Mở đường dẫn không dấu `%USERPROFILE%\wokwi-nhom25` bằng VS Code. Đây là Junction trỏ tới đúng thư mục đồ án, không tạo bản sao code.
+3. Nếu góc dưới trái đang hiện **Restricted Mode**, bấm vào đó và chọn **Trust** cho thư mục đồ án.
+4. Cài extension **Live Preview** của Microsoft (có dấu xác minh màu xanh). Không cài Five Server đang có nhãn `retired`.
+5. Mở `dashboard_3d.html`, nhấn chuột phải và chọn **Show Preview**, hoặc nhấn biểu tượng Preview ở góc trên phải.
+6. Giữ mô phỏng Wokwi đang chạy để dashboard nhận dữ liệu MQTT.
 
 Dashboard 3D tự kết nối:
 
 - Broker: `wss://broker.hivemq.com:8884/mqtt`
-- Telemetry: `nhom25/store/data`
-- Sự kiện vào/ra/từ chối: `nhom25/store/event`
-- Cảnh báo: `nhom25/store/alert`
-- Điều khiển: `nhom25/store/command`
+- Prefix riêng của đồ án: `huit/2026/nhom25/detai52/store/`
+- Telemetry: `huit/2026/nhom25/detai52/store/data`
+- Sự kiện vào/ra/từ chối: `huit/2026/nhom25/detai52/store/event`
+- Cảnh báo: `huit/2026/nhom25/detai52/store/alert`
+- Điều khiển: `huit/2026/nhom25/detai52/store/command`
 
 Hai nút **A -> B - Vào** và **B -> A - Ra** gửi lệnh MQTT trực tiếp tới ESP32 trên Wokwi. Firmware tạo chuỗi PIR ảo tương đương, điều khiển servo/LCD/còi, cập nhật số đếm rồi gửi kết quả trở lại dashboard. Vì vậy phải giữ Wokwi ở trạng thái đang chạy và góc phải dashboard phải hiện `MQTT online`.
 
 Khi nhập giới hạn mới vào ô **MAX**, dashboard giữ nguyên số đang nhập trong lúc telemetry tiếp tục cập nhật. Nhấn **Đặt MAX** để gửi lệnh `set_max:N` về ESP32.
 
-Dashboard và Node-RED gửi command dưới dạng JSON có token mô phỏng. Góc điều khiển của dashboard hiển thị `OPERATOR · AUTH OK`; command dạng chuỗi thuần hoặc sai token sẽ bị ESP32 từ chối.
+Dashboard và Node-RED gửi command dưới dạng JSON có token mô phỏng. Góc điều khiển hiển thị `DEMO TOKEN ACTIVE`; command dạng chuỗi thuần hoặc sai token sẽ bị ESP32 từ chối. Nhãn này chỉ mô tả token demo, không phải đăng nhập người dùng thật.
+
+Dashboard phân biệt kết nối tới broker và trạng thái thiết bị. Trạng thái đúng khi chạy đủ hệ thống là `MQTT + ESP32 online`; nếu chỉ thấy `MQTT online · ESP32 offline`, hãy kiểm tra Wokwi và Serial Monitor.
+
+## 4.1. Ý nghĩa và giới hạn của PIR
+
+Hai PIR đại diện cho hai vùng phát hiện ở hai phía cửa. PIR A phát hiện vùng ngoài cửa; PIR B phát hiện vùng trong cửa. Firmware dùng thứ tự A→B để xác nhận lượt vào và B→A để xác nhận lượt ra.
+
+PIR là cảm biến hồng ngoại thụ động nhưng có vùng phát hiện rộng, không tạo tia hẹp như cảm biến cắt tia IR. Vì vậy mô hình phù hợp để minh họa FSM và MQTT; trường hợp nhiều người đi sát nhau hoặc đi ngược chiều đồng thời có thể cần cảm biến cắt tia, ToF hoặc camera nếu triển khai thật.
 
 Lưu ý: lệnh từ dashboard không thể làm chính hình cảm biến PIR trên trang Wokwi đổi màu, nhưng Serial Monitor, LCD, servo, LED, còi và toàn bộ kết quả đếm vẫn hoạt động giống chuỗi PIR thật.
 
@@ -85,4 +95,4 @@ Lưu ý: lệnh từ dashboard không thể làm chính hình cảm biến PIR t
 3. Dán toàn bộ nội dung `nodered_flow.json`.
 4. Chọn Import và Deploy.
 
-Flow nhận topic `nhom25/store/event`, phân biệt sự kiện `IN`, `OUT`, `DENIED`, theo dõi `gate_open` và cảnh báo khi số lượt bị từ chối tăng.
+Flow nhận topic `huit/2026/nhom25/detai52/store/event`, phân biệt sự kiện `IN`, `OUT`, `DENIED`, theo dõi `gate_open` và cảnh báo khi số lượt bị từ chối tăng.

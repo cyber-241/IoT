@@ -4,10 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Nhóm 25 | Mô phỏng đếm khách 3D</title>
+  <link rel="icon" href="data:,">
   <meta name="description" content="Giao diện 3D theo dõi cảm biến PIR A/B và số khách theo thời gian thực qua MQTT">
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
-  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+  <script src="vendor/three.r128.min.js"></script>
+  <script src="vendor/OrbitControls.r128.js"></script>
+  <script src="vendor/mqtt.5.14.1.min.js"></script>
   <style>
     :root {
       --bg: #07111f;
@@ -359,7 +360,7 @@
 
         <div class="section-label">Điều khiển MQTT</div>
         <div class="control-box">
-          <div class="authorization"><span>Quyền điều khiển</span><b>OPERATOR · AUTH OK</b></div>
+          <div class="authorization"><span>Quyền điều khiển</span><b>DEMO TOKEN ACTIVE</b></div>
           <div class="buttons">
             <button class="btn" data-command="get_status">Lấy trạng thái</button>
             <button class="btn danger" data-command="reset">Đặt lại bộ đếm</button>
@@ -391,13 +392,16 @@
       'use strict';
 
       const BROKER = 'wss://broker.hivemq.com:8884/mqtt';
-      const ROOT = 'nhom25/store/';
+      const ROOT = 'huit/2026/nhom25/detai52/store/';
       const COMMAND_TOKEN = 'nhom25-demo-52';
       const state = { current: 0, in: 0, out: 0, denied: 0, max: 5, status: 'an_toan', sensor_a: false, sensor_b: false, fsm: 'IDLE', gate_open: false, gate_angle: 0 };
       const logs = [];
       let mqttClient = null;
       let sceneApi = null;
       let maxInputDirty = false;
+      let brokerOnline = false;
+      let deviceOnline = false;
+      let lastTelemetryAt = 0;
 
       const $ = (id) => document.getElementById(id);
       const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
@@ -418,8 +422,21 @@
       }
 
       function setConnection(online) {
-        $('connection').classList.toggle('online', online);
-        $('connection').querySelector('span').textContent = online ? 'MQTT online' : 'MQTT offline';
+        brokerOnline = online;
+        renderConnection();
+      }
+
+      function setDeviceConnection(online) {
+        deviceOnline = online;
+        renderConnection();
+      }
+
+      function renderConnection() {
+        const ready = brokerOnline && deviceOnline;
+        $('connection').classList.toggle('online', ready);
+        $('connection').querySelector('span').textContent = !brokerOnline
+          ? 'MQTT offline'
+          : deviceOnline ? 'MQTT + ESP32 online' : 'MQTT online · ESP32 offline';
       }
 
       function renderState() {
@@ -465,7 +482,11 @@
         if (sceneApi) sceneApi.update(state);
       }
 
-      function applyData(data) {
+      function applyData(data, liveTelemetry = true) {
+        if (liveTelemetry) {
+          lastTelemetryAt = Date.now();
+          setDeviceConnection(true);
+        }
         Object.assign(state, {
           current: Number(data.current ?? state.current),
           in: Number(data.in ?? state.in),
@@ -510,7 +531,8 @@
 
         mqttClient.on('connect', () => {
           setConnection(true);
-          ['data', 'event', 'alert', 'notification'].forEach((name) => mqttClient.subscribe(ROOT + name));
+          ['data', 'event', 'alert', 'notification', 'command/response', 'device/status']
+            .forEach((name) => mqttClient.subscribe(ROOT + name));
           addLog('Đã kết nối HiveMQ và đăng ký các topic.');
           sendCommand('get_status');
         });
@@ -519,13 +541,27 @@
         mqttClient.on('close', () => setConnection(false));
         mqttClient.on('error', () => setConnection(false));
 
-        mqttClient.on('message', (topic, payload) => {
+        mqttClient.on('message', (topic, payload, packet) => {
           const name = topic.replace(ROOT, '');
           const text = payload.toString();
 
           if (name === 'data') {
-            try { applyData(JSON.parse(text)); }
+            try { applyData(JSON.parse(text), packet?.retain !== true); }
             catch { addLog('Payload telemetry không đúng JSON.', 'alert'); }
+            return;
+          }
+
+          if (name === 'device/status') {
+            setDeviceConnection(text === 'online');
+            addLog(text === 'online' ? 'ESP32/Wokwi đang online' : 'ESP32/Wokwi đã offline', text === 'online' ? '' : 'alert');
+            return;
+          }
+
+          if (name === 'command/response') {
+            try {
+              const response = JSON.parse(text);
+              addLog(`${response.success ? 'Lệnh thành công' : 'Lệnh thất bại'}: ${response.command} · ${response.message}`, response.success ? '' : 'alert');
+            } catch { addLog(`Phản hồi command: ${text}`); }
             return;
           }
 
@@ -827,6 +863,12 @@
       sceneApi = createScene();
       renderState();
       addLog('Giao diện 3D đã sẵn sàng. Đang kết nối MQTT...');
+      setInterval(() => {
+        if (deviceOnline && lastTelemetryAt && Date.now() - lastTelemetryAt > 8000) {
+          setDeviceConnection(false);
+          addLog('Không nhận telemetry trong 8 giây: đánh dấu ESP32 offline', 'alert');
+        }
+      }, 2000);
       connectMqtt();
     })();
   </script>

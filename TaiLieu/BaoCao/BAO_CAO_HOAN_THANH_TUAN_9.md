@@ -2,7 +2,9 @@
 
 **Nhóm:** 25  
 **Đề tài:** 52 - Đếm khách vào/ra và giới hạn số người  
-**Ngày kiểm thử:** 24/10/2026  
+**Ngày regression 14/14:** 24/10/2026
+
+**Ngày build và rà soát cuối:** 19/11/2026
 **Phạm vi:** mô phỏng, không chế tạo phần cứng vật lý
 
 ## 1. Mục tiêu tuần 9
@@ -28,9 +30,9 @@
 ## 3. Kết quả build firmware
 
 - Kết quả: **SUCCESS**.
-- RAM: **49.096 / 327.680 byte (15,0%)**.
-- Flash: **1.068.114 / 1.310.720 byte (81,5%)**.
-- Các cảnh báo còn lại chỉ là cảnh báo tương thích `StaticJsonDocument` của ArduinoJson 7, không làm thất bại build và không ảnh hưởng kết quả mô phỏng.
+- RAM: **49.112 / 327.680 byte (15,0%)**.
+- Flash: **1.069.558 / 1.310.720 byte (81,6%)**.
+- Firmware đã chuyển sang `JsonDocument` của ArduinoJson 7. Các cảnh báo build còn lại đến từ thư viện `LiquidCrystal_I2C` và `ESP32Servo`, không phải logic của đồ án và không làm thất bại build.
 
 ## 4. Kết quả regression
 
@@ -39,7 +41,7 @@ Log gốc: `MinhChung/minh_chung_tuan_9_regression.log`
 
 | Mã | Nội dung kiểm thử | Kết quả |
 |---|---|---|
-| TC01 | Kết nối HiveMQ và subscribe data/event/alert/notification | Đạt |
+| TC01 | Kết nối HiveMQ và subscribe data/event/alert/notification/command-response/device-status | Đạt |
 | TC02 | Reset toàn bộ bộ đếm, MAX=5, trạng thái an toàn | Đạt |
 | TC03 | Không cho giảm số người khi cửa hàng đang rỗng | Đạt |
 | TC04 | Chỉ PIR A tác động: FSM timeout, không thay đổi bộ đếm | Đạt |
@@ -55,6 +57,8 @@ Log gốc: `MinhChung/minh_chung_tuan_9_regression.log`
 | TC14 | ESP32 tự reconnect MQTT và tiếp tục publish | Đạt |
 
 **Tổng kết:** **14/14 ca đạt, 0 ca không đạt.**
+
+Sau lần regression trên, namespace MQTT đã được đổi sang prefix riêng `huit/2026/nhom25/detai52/store/`. Các script kiểm thử đã được đồng bộ; firmware build lại thành công và phép thử Node-RED hai chiều bằng payload tổng hợp đã đạt. Trước buổi demo, chạy lại `VERIFY_WEEK9_REGRESSION.js` khi Wokwi đang mở để tạo log mới theo namespace này.
 
 ## 5. Lỗi phát hiện và xử lý trong tuần 9
 

@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Kiến trúc IoT 4 tầng - Nhóm 25</title>
+    <link rel="icon" href="data:,">
     <style>
         :root {
             --bg: #07111f;
@@ -48,6 +49,7 @@
             grid-template-columns: minmax(260px, 1fr) 78px minmax(260px, 1fr) 78px minmax(260px, 1fr) 78px minmax(260px, 1fr);
             align-items: stretch;
             gap: 10px;
+            height: 690px;
         }
 
         .layer {
@@ -67,8 +69,8 @@
         .layer-head h2 { margin: 0; font-size: 22px; }
         .layer-head span { display: block; margin-top: 4px; color: var(--muted); font-size: 12px; letter-spacing: 0.6px; text-transform: uppercase; }
 
-        .nodes { display: grid; gap: 10px; padding: 12px; }
-        .node { min-height: 104px; display: grid; grid-template-columns: 42px 1fr; gap: 11px; padding: 12px; border: 1px solid rgba(148, 163, 184, 0.14); border-radius: 12px; background: var(--panel-2); }
+        .nodes { display: grid; grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 10px; height: calc(100% - 77px); padding: 12px; }
+        .node { min-height: 0; display: grid; grid-template-columns: 42px 1fr; align-content: center; gap: 11px; padding: 12px; border: 1px solid rgba(148, 163, 184, 0.14); border-radius: 12px; background: var(--panel-2); }
         .icon { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 10px; background: rgba(255, 255, 255, 0.09); font-size: 23px; }
         .node h3 { margin: 1px 0 5px; font-size: 15px; }
         .node p { margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.42; }
@@ -92,11 +94,13 @@
         .scope-note { margin-top: 10px; color: #8298ae; font-size: 11.5px; text-align: center; }
 
         @media (max-width: 1250px) {
-            .architecture { grid-template-columns: 1fr; }
+            .architecture { grid-template-columns: 1fr; height: auto; }
+            .nodes { height: auto; }
             .connection { min-height: 54px; }
             .line { width: 4px; height: 34px; margin: auto; }
             .flow-grid { grid-template-columns: 1fr; }
         }
+
     </style>
 </head>
 <body>
@@ -126,7 +130,7 @@
                 <div class="nodes">
                     <div class="node"><div class="icon">📶</div><div><h3>Wi-Fi mô phỏng</h3><p>ESP32 kết nối <code>Wokwi-GUEST</code> để truy cập broker MQTT công cộng.</p></div></div>
                     <div class="node"><div class="icon">☁️</div><div><h3>HiveMQ Public Broker</h3><p><code>broker.hivemq.com</code>. ESP32 và Node-RED dùng TCP 1883; dashboard dùng WSS 8884/mqtt.</p></div></div>
-                    <div class="node"><div class="icon">📨</div><div><h3>MQTT hai chiều</h3><p>Uplink: <code>data</code>, <code>event</code>, <code>alert</code>. Downlink: <code>command</code>. Prefix <code>nhom25/store/</code>.</p></div></div>
+                    <div class="node"><div class="icon">📨</div><div><h3>MQTT hai chiều</h3><p>Uplink: <code>data</code>, <code>event</code>, <code>alert</code>. Downlink: <code>command</code>. Prefix <code>huit/2026/nhom25/detai52/store/</code>.</p></div></div>
                 </div>
             </article>
 

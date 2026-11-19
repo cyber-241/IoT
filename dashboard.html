@@ -4,9 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>STORE SECURITY MONITOR // Nhom25</title>
+  <link rel="icon" href="data:,">
   <meta name="description" content="Security Dashboard - He thong giam sat cua hang IoT">
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+  <script src="vendor/mqtt.5.14.1.min.js"></script>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
 
@@ -660,10 +661,12 @@
 
   <script>
     const BROKER = 'wss://broker.hivemq.com:8884/mqtt';
-    const T = 'nhom25/store/';
+    const T = 'huit/2026/nhom25/detai52/store/';
+    const COMMAND_TOKEN = 'nhom25-demo-52';
     let mq = null;
     let prev = { c: -1, i: -1, o: -1 };
     let logs = [];
+    let maxInputDirty = false;
 
     function startClock() {
       const tick = () => {
@@ -683,7 +686,7 @@
 
       mq.on('connect', () => {
         setConn(true);
-        [T+'data', T+'alert', T+'notification', T+'current', T+'in', T+'out', T+'max', T+'status'].forEach(t => mq.subscribe(t));
+        [T+'data', T+'event', T+'alert', T+'notification', T+'command/response', T+'device/status'].forEach(t => mq.subscribe(t));
         log('ok', 'MQTT link established — broker.hivemq.com');
         send('get_status');
       });
@@ -698,11 +701,19 @@
 
         if (k === 'data') {
           try { updateAll(JSON.parse(msg)); } catch(e) {}
-        } else if (k === 'current') setVal('vCurrent', +msg);
-        else if (k === 'in') setVal('vIn', +msg);
-        else if (k === 'out') setVal('vOut', +msg);
-        else if (k === 'max') { setVal('vMax', +msg); document.getElementById('maxInput').value = +msg; }
-        else if (k === 'status') updateBanner(msg);
+        } else if (k === 'event') {
+          try {
+            const event = JSON.parse(msg);
+            log(event.direction === 'DENIED' ? 'err' : 'info', 'EVENT ' + event.direction + ' · current=' + event.current);
+          } catch(e) { log('info', msg); }
+        }
+        else if (k === 'device/status') log(msg === 'online' ? 'ok' : 'err', 'ESP32/Wokwi ' + msg);
+        else if (k === 'command/response') {
+          try {
+            const response = JSON.parse(msg);
+            log(response.success ? 'ok' : 'err', response.command + ': ' + response.message);
+          } catch(e) { log('info', msg); }
+        }
         else if (k === 'alert') log('err', msg);
         else if (k === 'notification') log('warn', msg);
       });
@@ -720,7 +731,10 @@
         if (prev.o >= 0 && d.out > prev.o) log('info', 'EXIT detected — count: ' + d.out);
         prev.o = d.out;
       }
-      if (d.max !== undefined) { setVal('vMax', d.max); document.getElementById('maxInput').value = d.max; }
+      if (d.max !== undefined) {
+        setVal('vMax', d.max);
+        if (!maxInputDirty) document.getElementById('maxInput').value = d.max;
+      }
 
       const c = d.current || 0, m = d.max || 5;
       updateOcc(c, m);
@@ -785,7 +799,11 @@
 
     function send(cmd) {
       if (mq && mq.connected) {
-        mq.publish(T + 'command', cmd);
+        mq.publish(T + 'command', JSON.stringify({
+          token: COMMAND_TOKEN,
+          command: cmd,
+          source: 'dashboard-simple'
+        }));
         log('ok', '$ ' + cmd);
       } else {
         log('err', 'No MQTT connection');
@@ -794,7 +812,10 @@
 
     function setMax() {
       const v = document.getElementById('maxInput').value;
-      if (v > 0 && v <= 100) send('set_max:' + v);
+      if (v > 0 && v <= 100) {
+        send('set_max:' + v);
+        maxInputDirty = false;
+      }
     }
 
     function log(type, message) {
@@ -817,6 +838,7 @@
       `).join('');
     }
 
+    document.getElementById('maxInput').addEventListener('input', () => { maxInputDirty = true; });
     document.getElementById('maxInput').addEventListener('keypress', e => { if (e.key === 'Enter') setMax(); });
 
     init();

@@ -31,7 +31,7 @@ Log gốc: `MinhChung/minh_chung_tuan_4_mqtt.log`.
 - Dashboard 3D hiển thị telemetry, trạng thái PIR/FSM/barie và nhật ký realtime.
 - Dashboard gửi lệnh get status, reset, MAX, buzzer và mô phỏng vào/ra.
 - Node-RED gửi command xuống ESP32 qua node `Attach Command Token`.
-- Dashboard hiển thị trạng thái quyền `OPERATOR · AUTH OK`.
+- Dashboard hiển thị `DEMO TOKEN ACTIVE`, mô tả token command của môi trường mô phỏng chứ không phải đăng nhập production.
 - Command dùng JSON gồm `token`, `command` và `source`.
 - ESP32 chỉ thi hành command có token đúng; command sai token bị từ chối và phát alert.
 - Đã ghi rõ giới hạn: token là phân quyền cơ bản cho mô phỏng; production cần broker riêng, TLS và ACL.

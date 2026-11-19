@@ -73,10 +73,12 @@ const char* ssid = "Wokwi-GUEST";
 const char* password = "";
 const char* mqtt_server = "broker.hivemq.com";
 
-const char* TOPIC_DATA = "nhom25/store/data";
-const char* TOPIC_EVENT = "nhom25/store/event";
-const char* TOPIC_ALERT = "nhom25/store/alert";
-const char* TOPIC_COMMAND = "nhom25/store/command";
+const char* TOPIC_DATA = "huit/2026/nhom25/detai52/store/data";
+const char* TOPIC_EVENT = "huit/2026/nhom25/detai52/store/event";
+const char* TOPIC_ALERT = "huit/2026/nhom25/detai52/store/alert";
+const char* TOPIC_COMMAND = "huit/2026/nhom25/detai52/store/command";
+const char* TOPIC_COMMAND_RESPONSE = "huit/2026/nhom25/detai52/store/command/response";
+const char* TOPIC_DEVICE_STATUS = "huit/2026/nhom25/detai52/store/device/status";
 const char* COMMAND_TOKEN = "nhom25-demo-52";
 
 WiFiClient espClient;
@@ -201,7 +203,7 @@ bool effectiveSensorB() {
 void publishAll() {
   if (!client.connected()) return;
 
-  StaticJsonDocument<384> doc;
+  JsonDocument doc;
   doc["current"] = current_people;
   doc["in"] = total_in;
   doc["out"] = total_out;
@@ -217,20 +219,14 @@ void publishAll() {
 
   char buffer[384];
   serializeJson(doc, buffer);
-  client.publish(TOPIC_DATA, buffer);
-
-  client.publish("nhom25/store/current", String(current_people).c_str());
-  client.publish("nhom25/store/in", String(total_in).c_str());
-  client.publish("nhom25/store/out", String(total_out).c_str());
-  client.publish("nhom25/store/denied", String(denied_entries).c_str());
-  client.publish("nhom25/store/max", String(MAX_PEOPLE).c_str());
-  client.publish("nhom25/store/status", capacityStatus());
+  // Retain telemetry de dashboard mo sau van nhan ngay trang thai moi nhat.
+  client.publish(TOPIC_DATA, buffer, true);
 }
 
 void publishPersonEvent(const char* direction) {
   if (!client.connected()) return;
 
-  StaticJsonDocument<256> doc;
+  JsonDocument doc;
   doc["direction"] = direction;
   doc["current"] = current_people;
   doc["in"] = total_in;
@@ -246,6 +242,20 @@ void publishPersonEvent(const char* direction) {
   client.publish(TOPIC_EVENT, buffer);
 }
 
+void publishCommandResponse(const char* command, bool success, const char* message) {
+  if (!client.connected()) return;
+
+  JsonDocument doc;
+  doc["command"] = command;
+  doc["success"] = success;
+  doc["message"] = message;
+  doc["uptime_ms"] = millis();
+
+  char buffer[256];
+  serializeJson(doc, buffer);
+  client.publish(TOPIC_COMMAND_RESPONSE, buffer);
+}
+
 void cancelRemoteDemo() {
   remoteDemoMode = REMOTE_DEMO_NONE;
   remoteDemoStage = 0;
@@ -253,18 +263,18 @@ void cancelRemoteDemo() {
   virtualSensorB = false;
 }
 
-void startRemoteDemo(RemoteDemoMode mode) {
+bool startRemoteDemo(RemoteDemoMode mode) {
   if (remoteDemoMode != REMOTE_DEMO_NONE || fsmState != IDLE ||
       sensorA.active || sensorB.active) {
     Serial.println("MO PHONG TU XA BI TU CHOI: He thong dang ban.");
     if (client.connected()) client.publish(TOPIC_ALERT, "SIMULATION_BUSY: Hay cho chuoi hien tai ket thuc.");
-    return;
+    return false;
   }
 
   if (mode == REMOTE_DEMO_OUT && current_people == 0) {
     Serial.println("MO PHONG RA BI TU CHOI: Cua hang dang rong.");
     if (client.connected()) client.publish(TOPIC_ALERT, "SIMULATION_OUT_IGNORED: So nguoi hien tai bang 0.");
-    return;
+    return false;
   }
 
   remoteDemoMode = mode;
@@ -278,6 +288,7 @@ void startRemoteDemo(RemoteDemoMode mode) {
   else if (mode == REMOTE_DEMO_A_ONLY) Serial.println("MQTT TEST: Chi kich hoat PIR A de kiem tra timeout");
   else Serial.println("MQTT TEST: Chi kich hoat PIR B de kiem tra timeout");
   publishAll();
+  return true;
 }
 
 bool updateRemoteDemo() {
@@ -323,11 +334,12 @@ void mqttCallback(char* topic, byte* payload, unsigned int length) {
 
   // Lenh dieu khien phai la JSON co token. Day la lop phan quyen co ban
   // cho mo phong tren public broker, khong thay the bao mat production.
-  StaticJsonDocument<256> commandDoc;
+  JsonDocument commandDoc;
   DeserializationError commandError = deserializeJson(commandDoc, message);
   if (commandError) {
     Serial.println("TU CHOI: Command khong phai JSON hop le.");
     client.publish(TOPIC_ALERT, "UNAUTHORIZED_COMMAND: Dinh dang command khong hop le.");
+    publishCommandResponse("unknown", false, "Command khong phai JSON hop le");
     return;
   }
 
@@ -336,6 +348,7 @@ void mqttCallback(char* topic, byte* payload, unsigned int length) {
   if (String(receivedToken) != COMMAND_TOKEN) {
     Serial.println("TU CHOI: Sai command token.");
     client.publish(TOPIC_ALERT, "UNAUTHORIZED_COMMAND: Sai token dieu khien.");
+    publishCommandResponse(receivedCommand, false, "Sai token dieu khien");
     return;
   }
 
@@ -354,6 +367,7 @@ void mqttCallback(char* topic, byte* payload, unsigned int length) {
     updateLCDFlag = true;
     startBeep(120);
     publishAll();
+    publishCommandResponse("reset", true, "Da dat lai bo dem");
   } else if (message.startsWith("set_max:")) {
     int newMax = message.substring(8).toInt();
     if (newMax > 0 && newMax <= 100) {
@@ -361,26 +375,39 @@ void mqttCallback(char* topic, byte* payload, unsigned int length) {
       updateLCDFlag = true;
       startBeep(120);
       publishAll();
+      publishCommandResponse(receivedCommand, true, "Da cap nhat MAX");
+    } else {
+      publishCommandResponse(receivedCommand, false, "MAX phai nam trong khoang 1..100");
     }
   } else if (message == "buzzer_on") {
     startBeep(500, 1500);
+    publishCommandResponse("buzzer_on", true, "Da bat coi thu");
   } else if (message == "buzzer_off") {
     stopBuzzer();
+    publishCommandResponse("buzzer_off", true, "Da tat coi");
   } else if (message == "get_status") {
     publishAll();
+    publishCommandResponse("get_status", true, "Da publish trang thai");
   } else if (message == "simulate_in") {
-    startRemoteDemo(REMOTE_DEMO_IN);
+    bool started = startRemoteDemo(REMOTE_DEMO_IN);
+    publishCommandResponse("simulate_in", started, started ? "Da bat dau mo phong A -> B" : "Khong the bat dau mo phong luc nay");
   } else if (message == "simulate_out") {
-    startRemoteDemo(REMOTE_DEMO_OUT);
+    bool started = startRemoteDemo(REMOTE_DEMO_OUT);
+    publishCommandResponse("simulate_out", started, started ? "Da bat dau mo phong B -> A" : "Cua hang rong hoac he thong dang ban");
   } else if (message == "simulate_timeout_a") {
-    startRemoteDemo(REMOTE_DEMO_A_ONLY);
+    bool started = startRemoteDemo(REMOTE_DEMO_A_ONLY);
+    publishCommandResponse("simulate_timeout_a", started, started ? "Da bat dau kiem thu timeout A" : "He thong dang ban");
   } else if (message == "simulate_timeout_b") {
-    startRemoteDemo(REMOTE_DEMO_B_ONLY);
+    bool started = startRemoteDemo(REMOTE_DEMO_B_ONLY);
+    publishCommandResponse("simulate_timeout_b", started, started ? "Da bat dau kiem thu timeout B" : "He thong dang ban");
   } else if (message == "test_mqtt_reconnect") {
     reconnectTestPending = true;
+    publishCommandResponse("test_mqtt_reconnect", true, "Dang kiem tra MQTT reconnect");
     client.publish(TOPIC_ALERT, "RECONNECT_TEST: ESP32 chu dong ngat MQTT de kiem tra tu ket noi lai.");
     client.disconnect();
     lastMqttAttempt = millis() - MQTT_RETRY_MS;
+  } else {
+    publishCommandResponse(receivedCommand, false, "Command khong duoc ho tro");
   }
 }
 
@@ -418,9 +445,10 @@ void ensureMqtt() {
 
   String clientId = "ESP32-Nhom25-" + String(random(0xffff), HEX);
   Serial.print("Ket noi MQTT...");
-  if (client.connect(clientId.c_str())) {
+  if (client.connect(clientId.c_str(), TOPIC_DEVICE_STATUS, 0, true, "offline")) {
     Serial.println("Thanh cong");
     client.subscribe(TOPIC_COMMAND);
+    client.publish(TOPIC_DEVICE_STATUS, "online", true);
     publishAll();
     if (reconnectTestPending) {
       client.publish(TOPIC_ALERT, "RECONNECT_TEST_OK: ESP32 da ket noi lai MQTT va tiep tuc publish.");
@@ -517,8 +545,14 @@ void processDirection(bool a, bool b) {
           setFsmState(A_FIRST);
         }
       } else if (b) {
-        setGate(true);
-        setFsmState(B_FIRST);
+        if (current_people > 0) {
+          setGate(true);
+          setFsmState(B_FIRST);
+        } else {
+          Serial.println("BO QUA: PIR B kich hoat khi cua hang dang rong, barie giu dong.");
+          if (client.connected()) client.publish(TOPIC_ALERT, "EMPTY_EXIT_IGNORED: Khong mo barie khi current bang 0.");
+          setFsmState(BOTH_BLOCKED);
+        }
       }
       break;
 

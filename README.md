@@ -1,34 +1,69 @@
 # Đồ án IoT – Nhóm 25, đề tài 52
 
-## Các file chạy trực tiếp
+Hệ thống mô phỏng đếm khách vào/ra, giới hạn sức chứa và từ chối lượt vào khi cửa hàng đầy. Toàn bộ bài chạy bằng ESP32/Wokwi, MQTT, Node-RED và dashboard trình duyệt; không yêu cầu phần cứng thật.
+
+## Các thành phần chính
 
 - `sketch.ino`, `src/`, `platformio.ini`: firmware ESP32.
-- `diagram.json`, `wokwi.toml`, `libraries.txt`: cấu hình mô phỏng Wokwi.
-- `START_NODE_RED.ps1`, `nodered_flow.json`, `nodered_flow_cred.json`: Node-RED.
-- `dashboard_3d.html`: Dashboard 3D chính.
-- `dashboard.html`: Dashboard dự phòng/đơn giản.
-- `BOM.html`, `SoDoKienTruc.html`: trang dùng để xem hoặc chụp BOM và kiến trúc.
+- `diagram.json`, `wokwi.toml`, `libraries.txt`: mạch và cấu hình Wokwi.
+- `START_NODE_RED.ps1`, `nodered_flow.json`: middleware Node-RED.
+- `dashboard_3d.html`: dashboard chính.
+- `dashboard.html`: dashboard 2D dự phòng, dùng cùng command JSON có token.
+- `BOM.html`, `SoDoKienTruc.html`: BOM và kiến trúc bốn tầng.
+- `KiemThu`: script kiểm thử MQTT, xác thực command và regression.
+- `MinhChung`: ảnh và log kết quả kiểm thử.
+- `TaiLieu`: đề bài, đặc tả, hướng dẫn, tiến độ và slide.
 
-## Thư mục đã gom
+## Chuẩn bị máy lần đầu
 
-- `TaiLieu/Slide`: bản PowerPoint mới nhất, bản gốc và ghi chú 27 slide.
-- `TaiLieu/BaoCao`: báo cáo tiến độ, kiểm thử và đặc tả MQTT.
-- `TaiLieu/HuongDan`: hướng dẫn Wokwi, Node-RED và mô phỏng.
-- `TaiLieu/DeTai`: PDF/XLSX danh sách đề tài và kế hoạch 10 tuần.
-- `MinhChung`: ảnh và log minh chứng.
-- `KiemThu`: các script kiểm thử tự động.
+Yêu cầu: VS Code, Node.js, PlatformIO IDE và Wokwi Simulator.
 
-## Chạy nhanh
+Chạy script sau trong PowerShell:
 
-1. Mở `Nhom25-Wokwi.code-workspace` để VS Code dùng junction không dấu `C:\Users\Admin\wokwi-nhom25`. Không build trực tiếp từ đường dẫn ổ E có dấu vì linker ESP32 trên Windows có thể lỗi.
+```powershell
+powershell -ExecutionPolicy Bypass -File .\SETUP_PROJECT.ps1
+```
+
+Script sẽ:
+
+1. Cài Node-RED 5.0.9 và MQTT.js vào `.node-red-runtime` nếu chưa có.
+2. Tạo junction không dấu tại `%USERPROFILE%\wokwi-nhom25` để tránh lỗi linker ESP32 trên Windows khi đường dẫn dự án có dấu tiếng Việt.
+3. In đường dẫn cần mở bằng VS Code.
+
+Junction chỉ là đường dẫn khác trỏ tới đúng thư mục dự án hiện tại, không phải bản sao code.
+
+## Chạy hệ thống
+
+1. Mở `%USERPROFILE%\wokwi-nhom25` hoặc mở `Nhom25-Wokwi.code-workspace` từ đường dẫn junction.
 2. Build firmware bằng PlatformIO.
-3. Trong VS Code, chạy lệnh `Wokwi: Start Simulator`.
-4. Chạy Node-RED: `powershell -ExecutionPolicy Bypass -File .\START_NODE_RED.ps1`.
-5. Mở `dashboard_3d.html` bằng Live Server/Live Preview.
-6. Chạy regression tuần 9: `node .\KiemThu\VERIFY_WEEK9_REGRESSION.js`.
+3. Chạy `Wokwi: Start Simulator` trong Command Palette.
+4. Chạy Node-RED:
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File .\START_NODE_RED.ps1
+   ```
+
+5. Mở `dashboard_3d.html` bằng Live Preview/Live Server.
+6. Kiểm tra dashboard hiển thị `MQTT + ESP32 online`.
+
+Prefix MQTT riêng của đồ án: `huit/2026/nhom25/detai52/store/`.
+
+## Kiểm thử cuối
+
+Khi Wokwi và Node-RED đang chạy:
+
+```powershell
+node .\KiemThu\VERIFY_WEEK9_REGRESSION.js
+```
+
+Kết quả đạt phải có `TONG KET: DAT 14/14, KHONG DAT 0/14`.
 
 ## Bản trình chiếu
 
-- Bản dùng để nộp/trình bày: `TaiLieu/Slide/Nhom25_IoT_CAP_NHAT_NOI_DUNG_v2.pptx`.
-- Ghi chú để dán vào Notes: `TaiLieu/Slide/GHI_CHU_THUYET_TRINH_27_SLIDE.md`.
-- Bản gốc được giữ tại `TaiLieu/Slide/BanGoc/Nhom25_IoT.pptx`.
+- Bản dùng để nộp và trình bày: `TaiLieu/Slide/Nhom25_IoT.pptx`.
+- Ghi chú 27 slide: `TaiLieu/Slide/GHI_CHU_THUYET_TRINH_27_SLIDE.md`.
+- File PowerPoint đã chứa speaker notes; file Markdown dùng để đối chiếu và chỉnh sửa nội dung.
+
+## Lưu ý về PIR
+
+Hai PIR trong mô phỏng đại diện cho hai vùng phát hiện A và B ở hai phía cửa. Thứ tự A→B xác nhận lượt vào; B→A xác nhận lượt ra. PIR là cảm biến hồng ngoại thụ động nhưng có vùng phát hiện rộng, nên mô hình này minh họa thuật toán xác định hướng và không thay thế hoàn toàn cảm biến cắt tia IR trong triển khai thực tế.

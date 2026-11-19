@@ -4,15 +4,17 @@ Broker mô phỏng: `broker.hivemq.com`
 
 - ESP32/Node-RED dùng MQTT TCP cổng `1883`.
 - Dashboard trình duyệt dùng MQTT over WebSocket Secure tại `wss://broker.hivemq.com:8884/mqtt`.
-- Prefix topic: `nhom25/store/`.
+- Prefix topic riêng của đồ án: `huit/2026/nhom25/detai52/store/`.
 
 ## Uplink: ESP32 gửi dữ liệu
 
 | Topic | Kiểu payload | Mục đích |
 |---|---|---|
-| `nhom25/store/data` | JSON | Telemetry đầy đủ theo chu kỳ và sau khi trạng thái thay đổi |
-| `nhom25/store/event` | JSON | Sự kiện `IN`, `OUT` hoặc `DENIED` |
-| `nhom25/store/alert` | UTF-8 | Cảnh báo đầy, quá tải, command sai token và kiểm thử reconnect |
+| `huit/2026/nhom25/detai52/store/data` | JSON, retained | Telemetry đầy đủ theo chu kỳ và sau khi trạng thái thay đổi |
+| `huit/2026/nhom25/detai52/store/event` | JSON | Sự kiện `IN`, `OUT` hoặc `DENIED` |
+| `huit/2026/nhom25/detai52/store/alert` | UTF-8 | Cảnh báo đầy, quá tải, command sai token và kiểm thử reconnect |
+| `huit/2026/nhom25/detai52/store/device/status` | UTF-8, retained | `online` khi ESP32 kết nối; MQTT Last Will phát `offline` khi mất kết nối |
+| `huit/2026/nhom25/detai52/store/command/response` | JSON | Xác nhận command thành công hoặc thất bại |
 
 Payload mẫu của `data`:
 
@@ -51,7 +53,7 @@ Payload mẫu của `event`:
 
 ## Downlink: Dashboard/Node-RED gửi command
 
-Topic: `nhom25/store/command`
+Topic: `huit/2026/nhom25/detai52/store/command`
 
 Mọi command hợp lệ phải là JSON có token mô phỏng:
 
@@ -79,6 +81,19 @@ Các giá trị `command`:
 | `test_mqtt_reconnect` | Chủ động ngắt MQTT; sau khi kết nối lại ESP32 phát alert `RECONNECT_TEST_OK` và tiếp tục telemetry |
 
 Command dạng chuỗi thuần hoặc JSON sai token bị ESP32 từ chối và phát alert `UNAUTHORIZED_COMMAND`.
+
+Payload phản hồi command:
+
+```json
+{
+  "command": "set_max:5",
+  "success": true,
+  "message": "Da cap nhat MAX",
+  "uptime_ms": 126000
+}
+```
+
+Dashboard sử dụng `device/status` kết hợp thời điểm nhận telemetry gần nhất để phân biệt kết nối tới broker và trạng thái thực của ESP32/Wokwi.
 
 ## Phạm vi bảo mật
 

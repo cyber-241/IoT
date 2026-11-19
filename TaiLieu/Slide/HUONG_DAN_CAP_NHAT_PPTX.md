@@ -1,4 +1,4 @@
-# Hướng dẫn cập nhật `Nhom25_IoT_CAP_NHAT_NOI_DUNG_v2.pptx`
+# Hướng dẫn cập nhật `Nhom25_IoT.pptx`
 
 Ngày đối chiếu: 26/10/2026  
 Phạm vi: 27 slide, đối chiếu với firmware, `diagram.json`, Node-RED, dashboard 3D và regression tuần 9.
@@ -16,7 +16,7 @@ Phạm vi: 27 slide, đối chiếu với firmware, `diagram.json`, Node-RED, da
 - Buzzer: GPIO 15.
 - Broker: HiveMQ Public tại `broker.hivemq.com`.
 - ESP32 và Node-RED dùng MQTT TCP 1883. Dashboard dùng WSS 8884/mqtt.
-- Topic gốc: `nhom25/store/`.
+- Prefix MQTT: `huit/2026/nhom25/detai52/store/`.
 - Uplink chính: `data`, `event`, `alert`. Downlink: `command`. Node-RED phát thêm `notification`.
 - Ứng dụng chính: **Dashboard 3D**, không phải MQTTX, Blynk hoặc Home Assistant.
 - Middleware: **Node-RED 5.0.9** với 5 quy tắc tự động.
@@ -159,7 +159,7 @@ Phạm vi: 27 slide, đối chiếu với firmware, `diagram.json`, Node-RED, da
   - Subscribe `data`, `event`, `alert`.
   - Parse JSON và ghi log sự kiện.
   - Năm rule: cảnh báo 80%, đầy, denied tăng, quá tải, trở lại an toàn.
-  - Publish thông báo lên `nhom25/store/notification`.
+  - Publish thông báo lên `huit/2026/nhom25/detai52/store/notification`.
   - Các lệnh xuống ESP32 được đóng gói JSON và gắn token `nhom25-demo-52`.
 - Xóa Blynk.
 - Đổi số trang thành 13.

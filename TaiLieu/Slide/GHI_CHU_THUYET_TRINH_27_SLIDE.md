@@ -1,6 +1,6 @@
 # Phân tích chi tiết nội dung 27 slide – Nhóm 25, đề tài 52
 
-Tài liệu này bám theo bản `Nhom25_IoT_CAP_NHAT_NOI_DUNG_v2.pptx`. Mỗi mục dưới đây giải thích chi tiết nội dung, số liệu, thuật toán và ý nghĩa kỹ thuật đang xuất hiện trên slide tương ứng.
+Tài liệu này bám theo bản `Nhom25_IoT.pptx`. Mỗi mục dưới đây giải thích chi tiết nội dung, số liệu, thuật toán và ý nghĩa kỹ thuật đang xuất hiện trên slide tương ứng.
 
 ## Slide 1 – Trang bìa
 
@@ -246,7 +246,7 @@ Trong Node-RED, thành viên xây dựng flow subscribe data, event, alert; pars
 
 Dashboard 3D được phát triển bằng HTML, CSS, JavaScript, Three.js và MQTT.js. Giao diện hiển thị số liệu, cảm biến, FSM, barie, cảnh báo và cung cấp các nút điều khiển. Phần mô hình 3D minh họa cửa hàng cùng hướng di chuyển.
 
-Phần kiểm thử bao gồm trạng thái kết nối Dashboard, lệnh get_status, reset, set_max, còi, mô phỏng vào/ra, command đúng hoặc sai token và kiểm thử đầu cuối. Các file chính là `nodered_flow.json`, `nodered_flow_cred.json` và `dashboard_3d.html`.
+Phần kiểm thử bao gồm trạng thái kết nối Dashboard, lệnh get_status, reset, set_max, còi, mô phỏng vào/ra, command đúng hoặc sai token và kiểm thử đầu cuối. Các file chính là `nodered_flow.json`, `dashboard_3d.html` và các script trong thư mục `KiemThu`.
 
 ## Slide 26 – Lộ trình chi tiết 10 tuần
 

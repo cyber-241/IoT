@@ -7,7 +7,11 @@ $flowFile = Join-Path $projectDir "nodered_flow.json"
 $nodeRed = Join-Path $runtimeDir "node_modules\.bin\node-red.cmd"
 
 if (-not (Test-Path -LiteralPath $nodeRed)) {
-    throw "Chua cai Node-RED. Hay chay: npm install --prefix .node-red-runtime"
+    Write-Host "Chua co Node-RED. Dang chay SETUP_PROJECT.ps1..."
+    & (Join-Path $projectDir "SETUP_PROJECT.ps1")
+    if (-not (Test-Path -LiteralPath $nodeRed)) {
+        throw "Khong the cai Node-RED. Hay kiem tra Node.js/npm va ket noi Internet."
+    }
 }
 
 if (-not (Test-Path -LiteralPath $flowFile)) {

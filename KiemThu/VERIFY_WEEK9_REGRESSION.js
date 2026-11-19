@@ -3,7 +3,7 @@ const path = require("path");
 const mqtt = require("../.node-red-runtime/node_modules/mqtt");
 
 const BROKER = "mqtt://broker.hivemq.com:1883";
-const ROOT = "nhom25/store/";
+const ROOT = "huit/2026/nhom25/detai52/store/";
 const TOKEN = "nhom25-demo-52";
 const TOPIC = {
   command: `${ROOT}command`,
@@ -11,6 +11,8 @@ const TOPIC = {
   event: `${ROOT}event`,
   alert: `${ROOT}alert`,
   notification: `${ROOT}notification`,
+  commandResponse: `${ROOT}command/response`,
+  deviceStatus: `${ROOT}device/status`,
 };
 const LOG_FILE = path.join(__dirname, "..", "MinhChung", "minh_chung_tuan_9_regression.log");
 
@@ -130,7 +132,7 @@ async function main() {
     await client.subscribeAsync(Object.values(TOPIC).filter((topic) => topic !== TOPIC.command));
 
     await runCase("TC01", "Ket noi HiveMQ va subscribe cac kenh he thong", async () => {
-      return "data/event/alert/notification";
+      return "data/event/alert/notification/command-response/device-status";
     });
 
     await runCase("TC02", "Reset ve trang thai khoi tao", async () => {
@@ -245,16 +247,24 @@ async function main() {
 
     await runCase("TC12", "Tu choi command khong JSON va command sai token", async () => {
       const malformed = waitFor(client, TOPIC.alert, (text) => text.includes("Dinh dang command khong hop le"));
+      const malformedResponse = waitFor(client, TOPIC.commandResponse, (text) => {
+        const response = parseJson(text);
+        return response && response.command === "unknown" && response.success === false;
+      });
       client.publish(TOPIC.command, "reset");
-      await malformed;
+      await Promise.all([malformed, malformedResponse]);
 
       const wrongToken = waitFor(client, TOPIC.alert, (text) => text.includes("Sai token dieu khien"));
+      const wrongTokenResponse = waitFor(client, TOPIC.commandResponse, (text) => {
+        const response = parseJson(text);
+        return response && response.command === "reset" && response.success === false;
+      });
       client.publish(TOPIC.command, JSON.stringify({
         token: "sai-token",
         command: "reset",
         source: "week9-negative-test",
       }));
-      await wrongToken;
+      await Promise.all([wrongToken, wrongTokenResponse]);
 
       const data = await getStatus(client, (value) => value.current === 2 && value.denied === 1);
       return `bo dem khong bi reset, current=${data.current}`;

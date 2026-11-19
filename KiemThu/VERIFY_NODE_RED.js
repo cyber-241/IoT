@@ -2,9 +2,9 @@ const mqtt = require("../.node-red-runtime/node_modules/mqtt");
 
 const broker = "mqtt://broker.hivemq.com:1883";
 const topics = {
-  command: "nhom25/store/command",
-  data: "nhom25/store/data",
-  notification: "nhom25/store/notification",
+  command: "huit/2026/nhom25/detai52/store/command",
+  data: "huit/2026/nhom25/detai52/store/data",
+  notification: "huit/2026/nhom25/detai52/store/notification",
 };
 
 const client = mqtt.connect(broker, {
