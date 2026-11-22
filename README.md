@@ -48,6 +48,24 @@ Junction chỉ là đường dẫn khác trỏ tới đúng thư mục dự án 
 
 Prefix MQTT riêng của đồ án: `huit/2026/nhom25/detai52/store/`.
 
+## Tiết kiệm năng lượng ESP32
+
+Firmware chủ động bật Wi-Fi Modem-sleep bằng `WiFi.setSleep(WIFI_PS_MIN_MODEM)`.
+Chế độ này giảm thời gian hoạt động của khối thu/phát Wi-Fi giữa các chu kỳ beacon
+nhưng vẫn duy trì kết nối MQTT, vòng lặp đọc PIR và máy trạng thái xác định hướng.
+
+Khi khởi động, LCD hiển thị ngắn trạng thái `PowerSave: MODEM`; Wokwi Terminal in
+`WiFi Power Save: BAT THANH CONG` và `Power mode: WIFI_PS_MIN_MODEM`. Telemetry
+trên topic `store/data` cũng có hai trường `power_save` và `power_mode` để làm
+minh chứng khi demo.
+
+Nhấn **Benchmark Power Save** trên dashboard để chạy phép thử A/B không chặn:
+8 giây `WIFI_PS_NONE`, rồi 8 giây `WIFI_PS_MIN_MODEM`. Wokwi Terminal và topic
+`store/benchmark` sẽ hiển thị độ trễ loop, heap, RSSI và số mẫu mất Wi-Fi/MQTT
+trước–sau. Wokwi không mô phỏng dòng điện của bo mạch, vì vậy kết quả không đưa
+ra số mA giả; muốn đo dòng thực phải dùng ESP32 và đồng hồ đo nguồn/phân tích công
+suất ngoài mô phỏng.
+
 ## Kiểm thử cuối
 
 Khi Wokwi và Node-RED đang chạy:

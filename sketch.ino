@@ -30,6 +30,7 @@ int total_out = 0;
 int denied_entries = 0;
 bool updateLCDFlag = true;
 bool gate_open = false;
+bool publishStateRequested = false;
 
 enum RemoteDemoMode {
   REMOTE_DEMO_NONE,
@@ -78,6 +79,7 @@ const char* TOPIC_EVENT = "huit/2026/nhom25/detai52/store/event";
 const char* TOPIC_ALERT = "huit/2026/nhom25/detai52/store/alert";
 const char* TOPIC_COMMAND = "huit/2026/nhom25/detai52/store/command";
 const char* TOPIC_COMMAND_RESPONSE = "huit/2026/nhom25/detai52/store/command/response";
+const char* TOPIC_BENCHMARK = "huit/2026/nhom25/detai52/store/benchmark";
 const char* TOPIC_DEVICE_STATUS = "huit/2026/nhom25/detai52/store/device/status";
 const char* COMMAND_TOKEN = "nhom25-demo-52";
 
@@ -88,9 +90,13 @@ unsigned long lastPublish = 0;
 unsigned long lastMqttAttempt = 0;
 unsigned long lastWifiAttempt = 0;
 bool reconnectTestPending = false;
+bool wifiPowerSaveConfigured = false;
 const unsigned long PUBLISH_INTERVAL_MS = 2000;
 const unsigned long MQTT_RETRY_MS = 5000;
 const unsigned long WIFI_RETRY_MS = 10000;
+const unsigned long POWER_BENCHMARK_PHASE_MS = 8000;
+const uint16_t MQTT_BUFFER_SIZE = 768;
+unsigned long lastTelemetryPublishErrorAt = 0;
 
 enum BuzzerMode { BUZZER_IDLE, BUZZER_BEEP, BUZZER_ALARM };
 BuzzerMode buzzerMode = BUZZER_IDLE;
@@ -120,6 +126,34 @@ const char* capacityStatus() {
   return "an_toan";
 }
 
+const char* wifiPowerSaveModeName() {
+  switch (WiFi.getSleep()) {
+    case WIFI_PS_MIN_MODEM: return "WIFI_PS_MIN_MODEM";
+    case WIFI_PS_MAX_MODEM: return "WIFI_PS_MAX_MODEM";
+    case WIFI_PS_NONE: return "WIFI_PS_NONE";
+  }
+  return "WIFI_PS_UNKNOWN";
+}
+
+void configureWifiPowerSave() {
+  // Modem-sleep chi tam nghi bo thu/phat Wi-Fi giua cac chu ky beacon.
+  // CPU, hai PIR, FSM va MQTT van hoat dong; khong lam thay doi thoi gian dem.
+  wifiPowerSaveConfigured = WiFi.setSleep(WIFI_PS_MIN_MODEM);
+
+  Serial.println("\n=== CHE DO TIET KIEM NANG LUONG ===");
+  Serial.print("WiFi Power Save: ");
+  Serial.println(wifiPowerSaveConfigured ? "BAT THANH CONG" : "BAT THAT BAI");
+  Serial.print("Power mode: ");
+  Serial.println(wifiPowerSaveModeName());
+  Serial.println("PIR/FSM/MQTT: VAN HOAT DONG LIEN TUC");
+  Serial.println("==================================");
+
+  // Hien trong giai doan khoi dong; updateDisplay() se tra LCD ve man hinh dem.
+  lcd.setCursor(0, 2); lcd.print("PowerSave: MODEM   ");
+  lcd.setCursor(0, 3);
+  lcd.print(wifiPowerSaveConfigured ? "Trang thai: DA BAT   " : "Trang thai: LOI      ");
+}
+
 void setFsmState(FsmState nextState) {
   fsmState = nextState;
   fsmChangedAt = millis();
@@ -131,6 +165,9 @@ void setGate(bool open) {
   if (gate_open == open) return;
   gate_open = open;
   gateServo.write(open ? GATE_OPEN_ANGLE : GATE_CLOSED_ANGLE);
+  // Trang thai barie chi co the ton tai rat ngan trong mot chuoi PIR.
+  // Yeu cau publish ngay o cuoi loop de dashboard khong bo lo khoanh khac MO.
+  publishStateRequested = true;
   Serial.print("BARIE -> ");
   Serial.println(open ? "MO" : "DONG");
 }
@@ -215,12 +252,22 @@ void publishAll() {
   doc["fsm"] = fsmName();
   doc["gate_open"] = gate_open;
   doc["gate_angle"] = gate_open ? GATE_OPEN_ANGLE : GATE_CLOSED_ANGLE;
+  doc["power_save"] = wifiPowerSaveConfigured;
+  doc["power_mode"] = wifiPowerSaveModeName();
   doc["uptime_ms"] = millis();
 
   char buffer[384];
   serializeJson(doc, buffer);
   // Retain telemetry de dashboard mo sau van nhan ngay trang thai moi nhat.
-  client.publish(TOPIC_DATA, buffer, true);
+  if (client.publish(TOPIC_DATA, buffer, true)) {
+    publishStateRequested = false;
+  } else if (millis() - lastTelemetryPublishErrorAt >= 2000) {
+    lastTelemetryPublishErrorAt = millis();
+    Serial.print("MQTT LOI: Khong publish duoc telemetry, payload bytes=");
+    Serial.print(strlen(buffer));
+    Serial.print(", buffer bytes=");
+    Serial.println(MQTT_BUFFER_SIZE);
+  }
 }
 
 void publishPersonEvent(const char* direction) {
@@ -254,6 +301,163 @@ void publishCommandResponse(const char* command, bool success, const char* messa
   char buffer[256];
   serializeJson(doc, buffer);
   client.publish(TOPIC_COMMAND_RESPONSE, buffer);
+}
+
+enum PowerBenchmarkState {
+  POWER_BENCHMARK_IDLE,
+  POWER_BENCHMARK_NO_SAVE,
+  POWER_BENCHMARK_MIN_MODEM
+};
+
+struct PowerBenchmarkMetrics {
+  uint32_t loopSamples;
+  uint64_t totalLoopIntervalUs;
+  uint32_t maxLoopIntervalUs;
+  uint32_t wifiDropSamples;
+  uint32_t mqttDropSamples;
+  uint32_t minFreeHeap;
+  int32_t lastRssi;
+};
+
+PowerBenchmarkState powerBenchmarkState = POWER_BENCHMARK_IDLE;
+PowerBenchmarkMetrics activePowerMetrics = {};
+PowerBenchmarkMetrics noSaveMetrics = {};
+PowerBenchmarkMetrics minModemMetrics = {};
+unsigned long powerBenchmarkPhaseStartedAt = 0;
+unsigned long powerBenchmarkLastLoopUs = 0;
+unsigned long powerBenchmarkLastRssiAt = 0;
+
+uint32_t averageLoopIntervalUs(const PowerBenchmarkMetrics& metrics) {
+  if (metrics.loopSamples == 0) return 0;
+  return metrics.totalLoopIntervalUs / metrics.loopSamples;
+}
+
+void resetPowerBenchmarkMetrics() {
+  activePowerMetrics = {};
+  activePowerMetrics.minFreeHeap = ESP.getFreeHeap();
+  activePowerMetrics.lastRssi = WiFi.status() == WL_CONNECTED ? WiFi.RSSI() : 0;
+  powerBenchmarkPhaseStartedAt = millis();
+  powerBenchmarkLastLoopUs = 0;
+  powerBenchmarkLastRssiAt = millis();
+}
+
+void printPowerBenchmarkMetrics(const char* label, const PowerBenchmarkMetrics& metrics) {
+  Serial.print("Che do: "); Serial.println(label);
+  Serial.print("  So mau loop: "); Serial.println(metrics.loopSamples);
+  Serial.print("  Loop interval trung binh (us): "); Serial.println(averageLoopIntervalUs(metrics));
+  Serial.print("  Loop interval lon nhat (us): "); Serial.println(metrics.maxLoopIntervalUs);
+  Serial.print("  Heap nho nhat (byte): "); Serial.println(metrics.minFreeHeap);
+  Serial.print("  RSSI cuoi pha (dBm): "); Serial.println(metrics.lastRssi);
+  Serial.print("  Mau mat WiFi: "); Serial.println(metrics.wifiDropSamples);
+  Serial.print("  Mau mat MQTT: "); Serial.println(metrics.mqttDropSamples);
+}
+
+void publishPowerBenchmarkResult() {
+  if (!client.connected()) return;
+
+  JsonDocument doc;
+  doc["duration_ms_each"] = POWER_BENCHMARK_PHASE_MS;
+  doc["before_mode"] = "WIFI_PS_NONE";
+  doc["before_avg_loop_us"] = averageLoopIntervalUs(noSaveMetrics);
+  doc["before_max_loop_us"] = noSaveMetrics.maxLoopIntervalUs;
+  doc["before_min_heap"] = noSaveMetrics.minFreeHeap;
+  doc["before_rssi"] = noSaveMetrics.lastRssi;
+  doc["before_wifi_drop_samples"] = noSaveMetrics.wifiDropSamples;
+  doc["before_mqtt_drop_samples"] = noSaveMetrics.mqttDropSamples;
+  doc["after_mode"] = "WIFI_PS_MIN_MODEM";
+  doc["after_avg_loop_us"] = averageLoopIntervalUs(minModemMetrics);
+  doc["after_max_loop_us"] = minModemMetrics.maxLoopIntervalUs;
+  doc["after_min_heap"] = minModemMetrics.minFreeHeap;
+  doc["after_rssi"] = minModemMetrics.lastRssi;
+  doc["after_wifi_drop_samples"] = minModemMetrics.wifiDropSamples;
+  doc["after_mqtt_drop_samples"] = minModemMetrics.mqttDropSamples;
+  doc["power_measurement"] = "not_available_in_wokwi";
+
+  char buffer[640];
+  serializeJson(doc, buffer);
+  client.publish(TOPIC_BENCHMARK, buffer, true);
+}
+
+bool startPowerBenchmark() {
+  if (powerBenchmarkState != POWER_BENCHMARK_IDLE || !client.connected()) return false;
+
+  if (!WiFi.setSleep(WIFI_PS_NONE)) {
+    Serial.println("BENCHMARK LOI: Khong the tat WiFi Modem-sleep.");
+    return false;
+  }
+
+  wifiPowerSaveConfigured = false;
+  powerBenchmarkState = POWER_BENCHMARK_NO_SAVE;
+  resetPowerBenchmarkMetrics();
+  Serial.println("\n========== POWER-SAVE A/B BENCHMARK ==========");
+  Serial.println("PHA 1/2: WIFI_PS_NONE (khong power-save), 8 giay");
+  Serial.println("PIR/FSM/MQTT van chay; benchmark khong chan loop.");
+  return true;
+}
+
+void updatePowerBenchmark() {
+  if (powerBenchmarkState == POWER_BENCHMARK_IDLE) return;
+
+  unsigned long nowUs = micros();
+  if (powerBenchmarkLastLoopUs != 0) {
+    uint32_t intervalUs = nowUs - powerBenchmarkLastLoopUs;
+    activePowerMetrics.loopSamples++;
+    activePowerMetrics.totalLoopIntervalUs += intervalUs;
+    if (intervalUs > activePowerMetrics.maxLoopIntervalUs) {
+      activePowerMetrics.maxLoopIntervalUs = intervalUs;
+    }
+  }
+  powerBenchmarkLastLoopUs = nowUs;
+
+  if (WiFi.status() != WL_CONNECTED) activePowerMetrics.wifiDropSamples++;
+  if (!client.connected()) activePowerMetrics.mqttDropSamples++;
+  uint32_t freeHeap = ESP.getFreeHeap();
+  if (freeHeap < activePowerMetrics.minFreeHeap) activePowerMetrics.minFreeHeap = freeHeap;
+
+  unsigned long now = millis();
+  if (now - powerBenchmarkLastRssiAt >= 500) {
+    powerBenchmarkLastRssiAt = now;
+    if (WiFi.status() == WL_CONNECTED) activePowerMetrics.lastRssi = WiFi.RSSI();
+  }
+  if (now - powerBenchmarkPhaseStartedAt < POWER_BENCHMARK_PHASE_MS) return;
+
+  if (powerBenchmarkState == POWER_BENCHMARK_NO_SAVE) {
+    noSaveMetrics = activePowerMetrics;
+    Serial.println("\n--- KET QUA TRUOC KHI BAT POWER-SAVE ---");
+    printPowerBenchmarkMetrics("WIFI_PS_NONE", noSaveMetrics);
+
+    if (!WiFi.setSleep(WIFI_PS_MIN_MODEM)) {
+      Serial.println("BENCHMARK LOI: Khong the bat WIFI_PS_MIN_MODEM.");
+      powerBenchmarkState = POWER_BENCHMARK_IDLE;
+      configureWifiPowerSave();
+      return;
+    }
+
+    wifiPowerSaveConfigured = true;
+    powerBenchmarkState = POWER_BENCHMARK_MIN_MODEM;
+    resetPowerBenchmarkMetrics();
+    Serial.println("\nPHA 2/2: WIFI_PS_MIN_MODEM (power-save), 8 giay");
+    return;
+  }
+
+  minModemMetrics = activePowerMetrics;
+  powerBenchmarkState = POWER_BENCHMARK_IDLE;
+  Serial.println("\n--- KET QUA SAU KHI BAT POWER-SAVE ---");
+  printPowerBenchmarkMetrics("WIFI_PS_MIN_MODEM", minModemMetrics);
+  Serial.println("\n--- SO SANH ---");
+  Serial.print("Loop avg truoc/sau (us): ");
+  Serial.print(averageLoopIntervalUs(noSaveMetrics)); Serial.print(" / ");
+  Serial.println(averageLoopIntervalUs(minModemMetrics));
+  Serial.print("MQTT drop truoc/sau: ");
+  Serial.print(noSaveMetrics.mqttDropSamples); Serial.print(" / ");
+  Serial.println(minModemMetrics.mqttDropSamples);
+  Serial.println("Dong dien (mA): Wokwi khong mo phong, khong the do truc tiep.");
+  Serial.println("Che do cuoi: WIFI_PS_MIN_MODEM (DA KHOI PHUC)");
+  Serial.println("==============================================\n");
+
+  publishPowerBenchmarkResult();
+  publishAll();
+  publishCommandResponse("benchmark_power_save", true, "Benchmark hoan tat; xem Wokwi Terminal va topic benchmark");
 }
 
 void cancelRemoteDemo() {
@@ -388,6 +592,10 @@ void mqttCallback(char* topic, byte* payload, unsigned int length) {
   } else if (message == "get_status") {
     publishAll();
     publishCommandResponse("get_status", true, "Da publish trang thai");
+  } else if (message == "benchmark_power_save") {
+    bool started = startPowerBenchmark();
+    publishCommandResponse("benchmark_power_save", started,
+      started ? "Da bat dau benchmark 8s NONE + 8s MIN_MODEM" : "Khong the bat dau benchmark luc nay");
   } else if (message == "simulate_in") {
     bool started = startRemoteDemo(REMOTE_DEMO_IN);
     publishCommandResponse("simulate_in", started, started ? "Da bat dau mo phong A -> B" : "Khong the bat dau mo phong luc nay");
@@ -423,6 +631,8 @@ void beginWifi() {
   if (WiFi.status() == WL_CONNECTED) {
     Serial.print("\nWiFi OK, IP: ");
     Serial.println(WiFi.localIP());
+    Serial.print("WiFi Power Save dang ap dung: ");
+    Serial.println(wifiPowerSaveModeName());
   } else {
     Serial.println("\nWiFi chua san sang, se thu lai trong loop().");
   }
@@ -621,8 +831,16 @@ void setup() {
   lcd.setCursor(1, 0); lcd.print("NHOM 25 - DE TAI 52");
   lcd.setCursor(1, 1); lcd.print("DEM KHACH A <-> B");
 
+  configureWifiPowerSave();
   beginWifi();
   client.setServer(mqtt_server, 1883);
+  if (client.setBufferSize(MQTT_BUFFER_SIZE)) {
+    Serial.print("MQTT buffer: ");
+    Serial.print(MQTT_BUFFER_SIZE);
+    Serial.println(" bytes");
+  } else {
+    Serial.println("MQTT LOI: Khong cap phat duoc buffer 768 bytes.");
+  }
   client.setCallback(mqttCallback);
   updateDisplay();
 }
@@ -639,7 +857,7 @@ void loop() {
   bool sensorBChanged = updateSensor(sensorB);
   processDirection(effectiveSensorA(), effectiveSensorB());
 
-  if (sensorAChanged || sensorBChanged || remoteDemoChanged) publishAll();
+  if (sensorAChanged || sensorBChanged || remoteDemoChanged || publishStateRequested) publishAll();
 
   if (updateLCDFlag) {
     updateDisplay();
@@ -651,6 +869,8 @@ void loop() {
     lastPublish = now;
     publishAll();
   }
+
+  updatePowerBenchmark();
 
   delay(10);
 }

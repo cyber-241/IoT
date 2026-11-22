@@ -15,6 +15,7 @@ Broker mô phỏng: `broker.hivemq.com`
 | `huit/2026/nhom25/detai52/store/alert` | UTF-8 | Cảnh báo đầy, quá tải, command sai token và kiểm thử reconnect |
 | `huit/2026/nhom25/detai52/store/device/status` | UTF-8, retained | `online` khi ESP32 kết nối; MQTT Last Will phát `offline` khi mất kết nối |
 | `huit/2026/nhom25/detai52/store/command/response` | JSON | Xác nhận command thành công hoặc thất bại |
+| `huit/2026/nhom25/detai52/store/benchmark` | JSON, retained | Kết quả A/B `WIFI_PS_NONE` và `WIFI_PS_MIN_MODEM` |
 
 Payload mẫu của `data`:
 
@@ -31,9 +32,15 @@ Payload mẫu của `data`:
   "fsm": "IDLE",
   "gate_open": false,
   "gate_angle": 0,
+  "power_save": true,
+  "power_mode": "WIFI_PS_MIN_MODEM",
   "uptime_ms": 120000
 }
 ```
+
+- `power_save`: kết quả firmware cấu hình Wi-Fi power-save thành công hay không.
+- `power_mode`: chế độ nguồn đang được Arduino-ESP32 áp dụng. Đồ án chọn
+  `WIFI_PS_MIN_MODEM` để tiết kiệm năng lượng mà vẫn duy trì MQTT và đọc PIR.
 
 Payload mẫu của `event`:
 
@@ -70,6 +77,7 @@ Các giá trị `command`:
 | Command | Tác dụng |
 |---|---|
 | `get_status` | Yêu cầu ESP32 publish telemetry ngay |
+| `benchmark_power_save` | Chạy benchmark không chặn: 8 giây không power-save và 8 giây `MIN_MODEM` |
 | `reset` | Đặt lại toàn bộ bộ đếm |
 | `set_max:N` | Đặt sức chứa từ 1 đến 100 |
 | `buzzer_on` | Thử còi |

@@ -634,6 +634,7 @@
               <div class="cmd-row">
                 <button class="cmd-btn amber-btn" onclick="send('buzzer_on')">$ buzzer --on</button>
                 <button class="cmd-btn amber-btn" onclick="send('buzzer_off')">$ buzzer --off</button>
+                <button class="cmd-btn" onclick="send('benchmark_power_save')">$ benchmark power-save</button>
               </div>
               <div class="max-row">
                 <label>set capacity</label>
@@ -686,7 +687,7 @@
 
       mq.on('connect', () => {
         setConn(true);
-        [T+'data', T+'event', T+'alert', T+'notification', T+'command/response', T+'device/status'].forEach(t => mq.subscribe(t));
+        [T+'data', T+'event', T+'alert', T+'notification', T+'command/response', T+'benchmark', T+'device/status'].forEach(t => mq.subscribe(t));
         log('ok', 'MQTT link established — broker.hivemq.com');
         send('get_status');
       });
@@ -712,6 +713,12 @@
           try {
             const response = JSON.parse(msg);
             log(response.success ? 'ok' : 'err', response.command + ': ' + response.message);
+          } catch(e) { log('info', msg); }
+        }
+        else if (k === 'benchmark') {
+          try {
+            const result = JSON.parse(msg);
+            log('ok', 'POWER BENCHMARK avg loop: ' + result.before_avg_loop_us + 'us -> ' + result.after_avg_loop_us + 'us; MQTT drop: ' + result.before_mqtt_drop_samples + ' -> ' + result.after_mqtt_drop_samples);
           } catch(e) { log('info', msg); }
         }
         else if (k === 'alert') log('err', msg);
