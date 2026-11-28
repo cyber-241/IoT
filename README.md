@@ -79,7 +79,7 @@ Kết quả đạt phải có `TONG KET: DAT 14/14, KHONG DAT 0/14`.
 ## Bản trình chiếu
 
 - Bản dùng để nộp và trình bày: `TaiLieu/Slide/Nhom25_IoT.pptx`.
-- Ghi chú 27 slide: `TaiLieu/Slide/GHI_CHU_THUYET_TRINH_27_SLIDE.md`.
+- Ghi chú 30 slide: `TaiLieu/Slide/GHI_CHU_THUYET_TRINH_30_SLIDE.md`.
 - File PowerPoint đã chứa speaker notes; file Markdown dùng để đối chiếu và chỉnh sửa nội dung.
 
 ## Lưu ý về PIR

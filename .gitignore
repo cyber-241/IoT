@@ -8,3 +8,5 @@ wokwi.vcd
 node-red.log
 nodered_flow_cred.json
 .nodered_flow.json.backup
+.codex-ppt-final/
+.codex-slide-hardware/

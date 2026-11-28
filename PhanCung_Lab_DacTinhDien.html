@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Nhóm 25 - Bảng nối chân lab, sơ đồ ghép chân và đặc tính điện</title>
+  <style>
+    :root {
+      --navy:#071827; --panel:#0d2438; --panel2:#102d45; --line:#2c5572;
+      --text:#eef8ff; --muted:#a8c2d6; --cyan:#2dd4e6; --green:#43e09c;
+      --amber:#ffc857; --red:#ff6b78; --blue:#70a7ff; --white:#fff;
+    }
+    *{box-sizing:border-box}
+    html,body{margin:0;min-height:100%;background:#03101c;color:var(--text);font-family:Inter,"Segoe UI",Arial,sans-serif}
+    body{overflow:hidden}
+    .slide{display:none;width:100vw;height:100vh;min-height:720px;padding:3.2vh 4vw 7vh;background:
+      radial-gradient(circle at 92% 8%,rgba(45,212,230,.13),transparent 28%),
+      radial-gradient(circle at 8% 92%,rgba(67,224,156,.09),transparent 25%),var(--navy)}
+    .slide.active{display:flex;flex-direction:column;gap:2vh}
+    .eyebrow{font-size:clamp(13px,1.2vw,20px);letter-spacing:.14em;text-transform:uppercase;color:var(--cyan);font-weight:800}
+    h1,h2,h3,p{margin:0}
+    h1{font-size:clamp(34px,4.1vw,68px);line-height:1.05;max-width:20ch}
+    h2{font-size:clamp(30px,3.2vw,54px);line-height:1.08}
+    h3{font-size:clamp(18px,1.7vw,28px);color:var(--cyan)}
+    p,li,td,th{font-size:clamp(14px,1.25vw,22px);line-height:1.35}
+    .muted{color:var(--muted)} .cyan{color:var(--cyan)} .green{color:var(--green)}
+    .amber{color:var(--amber)} .red{color:var(--red)} .blue{color:var(--blue)}
+    .grid{display:grid;gap:1.1vw;min-height:0;flex:1}
+    .g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:1fr 1fr 1fr}
+    .card{background:linear-gradient(145deg,rgba(16,45,69,.96),rgba(9,29,47,.96));border:1px solid var(--line);border-radius:18px;padding:1.25vw;box-shadow:0 18px 50px rgba(0,0,0,.22);min-height:0}
+    .card h3{margin-bottom:.65rem}.card ul{margin:.35rem 0 0;padding-left:1.3em}.card li{margin:.28rem 0}
+    .table-wrap{flex:1;min-height:0;overflow:hidden;border:1px solid var(--line);border-radius:16px;background:rgba(8,27,43,.94)}
+    table{width:100%;height:100%;border-collapse:collapse;table-layout:fixed}
+    th{background:#123b58;color:#fff;text-align:left;font-weight:800;border-bottom:2px solid var(--cyan)}
+    th,td{padding:.55vh .7vw;border-right:1px solid #27485f;border-bottom:1px solid #27485f;vertical-align:middle}
+    tbody tr:nth-child(even){background:rgba(37,83,111,.18)}
+    td:last-child,th:last-child{border-right:0}
+    code,.mono{font-family:"Cascadia Mono",Consolas,monospace}
+    code{color:#dff8ff;background:#06131f;border:1px solid #24445b;border-radius:6px;padding:.08em .32em}
+    .tag{display:inline-block;border:1px solid currentColor;border-radius:999px;padding:.15em .55em;font-weight:800;font-size:.82em}
+    .diagram{font-family:"Cascadia Mono",Consolas,monospace;white-space:pre;line-height:1.33;font-size:clamp(12px,1.04vw,18px);margin:0;color:#eaf8ff}
+    .rail{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;margin-top:.6rem}.rail span{padding:.32rem .65rem;border-radius:8px;background:#081a2a;border:1px solid #2a4c64;font-weight:700}
+    .callout{border-left:6px solid var(--amber);background:rgba(255,200,87,.09);border-radius:12px;padding:.75rem 1rem}
+    .safe{border-left-color:var(--green);background:rgba(67,224,156,.08)}
+    .danger{border-left-color:var(--red);background:rgba(255,107,120,.09)}
+    .formula{font-family:"Cascadia Mono",Consolas,monospace;background:#06131f;border:1px solid #2b526c;border-radius:10px;padding:.55rem .8rem;margin-top:.55rem;color:#e6fbff}
+    .footer{position:fixed;left:4vw;right:4vw;bottom:1.8vh;display:flex;align-items:center;justify-content:space-between;color:#8ca8bc;font-size:clamp(12px,1vw,16px)}
+    .controls{display:flex;align-items:center;gap:.55rem}.controls button{border:1px solid #335d78;background:#0e2a42;color:#fff;border-radius:8px;padding:.35rem .65rem;cursor:pointer;font-weight:800}.controls button:hover{border-color:var(--cyan)}
+    .source{font-size:clamp(11px,.9vw,15px);color:#8ca8bc}.source a{color:#8fddeb}
+    .badge-row{display:flex;gap:.55rem;flex-wrap:wrap;margin-top:.65rem}
+    @media(max-width:1000px){body{overflow:auto}.slide{height:auto;min-height:100vh}.g2,.g3{grid-template-columns:1fr}.table-wrap{overflow:auto}.diagram{white-space:pre-wrap}.footer{position:static;margin-top:1rem}.slide.active{display:block}.slide:not(.active){display:none}}
+    @media print{body{overflow:visible}.slide{display:flex!important;page-break-after:always}.footer{position:absolute}}
+  </style>
+</head>
+<body>
+  <section class="slide active">
+    <div class="eyebrow">Nhóm 25 · Đề tài 52 · Phần cứng và đấu nối lab</div>
+    <h1>Bảng nối chân, sơ đồ hệ thống &amp; đặc tính điện</h1>
+    <div class="grid g2" style="margin-top:2vh">
+      <div class="card">
+        <h3>Phạm vi tài liệu</h3>
+        <ul>
+          <li>Đối chiếu trực tiếp <code>diagram.json</code> và <code>sketch.ino</code>.</li>
+          <li>Phân biệt rõ dây mô phỏng Wokwi và phương án đấu lab an toàn.</li>
+          <li>Ghi điện áp, dòng ước tính, điện trở hạn dòng và yêu cầu nguồn.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Cấu hình hệ thống hiện tại</h3>
+        <div class="badge-row">
+          <span class="tag cyan">ESP32 DevKit V4</span><span class="tag amber">2 × PIR</span>
+          <span class="tag blue">LCD2004 I²C</span><span class="tag green">Servo rào chắn</span>
+          <span class="tag red">Còi + 2 LED</span><span class="tag cyan">Wi‑Fi / MQTT</span>
+        </div>
+        <p class="muted" style="margin-top:1rem">Mẫu <b>ESP32–74HC595–MQTT</b> chỉ được dùng làm chuẩn cách trình bày. Mạch nhóm 25 <b class="amber">không sử dụng 74HC595</b>.</p>
+      </div>
+    </div>
+    <div class="callout safe"><b>Mục tiêu:</b> người đọc có thể đấu lại mạch, kiểm tra nguồn và xác định đúng chức năng từng GPIO mà không phải suy đoán từ ảnh Wokwi.</div>
+  </section>
+
+  <section class="slide">
+    <div class="eyebrow">01 · Bảng nối chân lab</div>
+    <h2>Bảng nối chân theo firmware và diagram.json</h2>
+    <div class="table-wrap">
+      <table>
+        <colgroup><col style="width:14%"><col style="width:13%"><col style="width:16%"><col style="width:13%"><col style="width:44%"></colgroup>
+        <thead><tr><th>Khối</th><th>Chân ESP32</th><th>Chân module</th><th>Tín hiệu</th><th>Ghi chú đấu lab</th></tr></thead>
+        <tbody>
+          <tr><td><b>PIR A</b><br><span class="muted">ngoài cửa</span></td><td><b>GPIO18</b></td><td>OUT</td><td class="amber">Digital input</td><td>OUT ở mức logic khoảng 3.3 V; VCC lab ưu tiên 5 V nếu dùng HC‑SR501, GND chung.</td></tr>
+          <tr><td><b>PIR B</b><br><span class="muted">trong cửa</span></td><td><b>GPIO19</b></td><td>OUT</td><td class="amber">Digital input</td><td>Đặt sau PIR A theo chiều vào. Khoảng cách đủ để tạo chuỗi A→B/B→A rõ ràng.</td></tr>
+          <tr><td><b>LCD2004 I²C</b></td><td><b>GPIO21</b></td><td>SDA</td><td class="cyan">I²C data</td><td>Địa chỉ firmware <code>0x27</code>. Nếu backpack kéo lên 5 V, dùng bộ chuyển mức I²C hai chiều.</td></tr>
+          <tr><td><b>LCD2004 I²C</b></td><td><b>GPIO22</b></td><td>SCL</td><td class="cyan">I²C clock</td><td>Đi chung GND. Wokwi cấp LCD 3.3 V; lab cần kiểm tra loại backpack thực tế.</td></tr>
+          <tr><td><b>Servo rào</b></td><td><b>GPIO13</b></td><td>PWM</td><td class="green">50 Hz control</td><td>Servo dùng nguồn 5 V ngoài ≥1 A khuyến nghị; nối mass nguồn servo với GND ESP32.</td></tr>
+          <tr><td><b>Buzzer</b></td><td><b>GPIO15</b></td><td>Signal / +</td><td class="red">Tone output</td><td>Wokwi nối trực tiếp. Lab: nếu buzzer cần dòng lớn, thêm transistor/MOSFET driver.</td></tr>
+          <tr><td><b>LED xanh</b></td><td><b>GPIO4</b></td><td>Anode qua 220 Ω</td><td class="green">Trạng thái an toàn</td><td>Cathode về GND. Dòng ước tính khoảng 5 mA với LED xanh V<sub>F</sub>≈2.2 V.</td></tr>
+          <tr><td><b>LED đỏ</b></td><td><b>GPIO5</b></td><td>Anode qua 220 Ω</td><td class="red">Đầy / cảnh báo</td><td>Cathode về GND. Dòng ước tính khoảng 5.9 mA với LED đỏ V<sub>F</sub>≈2.0 V.</td></tr>
+          <tr><td><b>Nguồn chung</b></td><td>3V3 / 5V / GND</td><td>VCC / GND</td><td class="blue">Power</td><td>Tất cả tín hiệu phải chung GND; không đưa mức 5 V trực tiếp vào GPIO ESP32.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="slide">
+    <div class="eyebrow">02 · Sơ đồ ghép chân hệ thống</div>
+    <h2>Luồng tín hiệu và phân phối nguồn</h2>
+    <div class="grid g2">
+      <div class="card">
+<pre class="diagram">                       Wi‑Fi 2.4 GHz / MQTT
+                              │
+                    ┌─────────▼─────────┐
+PIR A OUT ─ GPIO18 ─▶                   ├─ GPIO4 ─ 220Ω ─ LED xanh
+PIR B OUT ─ GPIO19 ─▶    ESP32 DevKit   ├─ GPIO5 ─ 220Ω ─ LED đỏ
+                    │                   ├─ GPIO15 ─────── Buzzer*
+LCD SDA  ─ GPIO21 ◀─┤                   ├─ GPIO13 ─────── Servo PWM
+LCD SCL  ─ GPIO22 ◀─┤                   │
+                    └───────┬─────┬─────┘
+                            │     │
+                         3.3 V   GND ────────────┐
+                            │                     │
+                 PIR/LCD mô phỏng**        GND chung toàn mạch
+
+Nguồn servo lab: 5 V ngoài ≥ 1 A ─── Servo V+
+Nguồn servo GND ──────────────────────┘</pre>
+        <p class="muted" style="margin-top:.7rem">* Buzzer thực tế có thể cần tầng driver. ** Cấu hình Wokwi đang cấp PIR và LCD bằng 3.3 V.</p>
+      </div>
+      <div class="card">
+        <h3>Quy tắc đấu lab</h3>
+        <ul>
+          <li><b class="green">GND chung:</b> ESP32, nguồn servo, PIR, LCD và mạch driver.</li>
+          <li><b class="amber">Tách tải xung:</b> không lấy dòng servo từ chân 3V3; ưu tiên rail 5 V ngoài.</li>
+          <li><b class="cyan">Bảo vệ I²C:</b> không để SDA/SCL bị kéo lên 5 V trực tiếp vào ESP32.</li>
+          <li><b class="red">Bảo vệ tải:</b> buzzer từ tính hoặc loại dòng cao phải qua transistor/MOSFET.</li>
+          <li><b class="blue">Chống sụt áp:</b> 470 µF gần servo và 100 nF gần từng module logic.</li>
+        </ul>
+        <div class="callout safe" style="margin-top:1rem"><b>Trình tự kiểm tra:</b> đo rail 3.3 V/5 V → kiểm tra GND chung → chạy I²C scan → thử từng PIR/LED/còi → cuối cùng mới gắn servo.</div>
+      </div>
+    </div>
+    <div class="rail"><span class="cyan">A → B = vào</span><span class="blue">B → A = ra</span><span class="green">GPIO13 = mở/đóng rào</span><span class="amber">MQTT = giám sát &amp; điều khiển</span></div>
+  </section>
+
+  <section class="slide">
+    <div class="eyebrow">03 · Đặc tính điện</div>
+    <h2>Điện áp, dòng tải và biên an toàn</h2>
+    <div class="table-wrap" style="flex:0 0 56vh">
+      <table>
+        <colgroup><col style="width:20%"><col style="width:18%"><col style="width:22%"><col style="width:40%"></colgroup>
+        <thead><tr><th>Hạng mục</th><th>Điện áp / mức logic</th><th>Dòng / thông số tham khảo</th><th>Yêu cầu thiết kế</th></tr></thead>
+        <tbody>
+          <tr><td><b>ESP32</b></td><td>Logic và nguồn chip 3.3 V</td><td>Nguồn đề nghị có khả năng cấp ≥500 mA</td><td>GPIO không chịu 5 V. Nguồn phải có dự phòng cho xung Wi‑Fi và ngoại vi.</td></tr>
+          <tr><td><b>PIR A/B</b></td><td>OUT logic 3.3 V</td><td>Dòng nhỏ; phụ thuộc module</td><td>HC‑SR501 lab thường cấp VCC 5 V; kiểm tra đúng model. OUT đưa trực tiếp GPIO18/19 khi ở mức 3.3 V.</td></tr>
+          <tr><td><b>LCD2004 I²C</b></td><td>3.3 V trong Wokwi; module lab thường 5 V</td><td>Phụ thuộc đèn nền/backpack</td><td>Nếu SDA/SCL kéo lên 5 V, thêm level shifter hoặc dùng backpack tương thích 3.3 V.</td></tr>
+          <tr><td><b>Servo SG90-class</b></td><td>4.8–5 V rail riêng</td><td>Dòng đỉnh/stall có thể cao</td><td>Thiết kế nguồn ngoài ≥1 A; tụ 470 µF; GND chung. Không cấp từ GPIO hoặc 3V3.</td></tr>
+          <tr><td><b>LED đỏ + 220 Ω</b></td><td>GPIO HIGH ≈3.3 V</td><td>I≈(3.3−2.0)/220≈5.9 mA</td><td>Nằm trong vùng tải nhẹ; điện trở phải mắc nối tiếp với LED.</td></tr>
+          <tr><td><b>LED xanh + 220 Ω</b></td><td>GPIO HIGH ≈3.3 V</td><td>I≈(3.3−2.2)/220≈5.0 mA</td><td>Dùng để báo an toàn; không bỏ điện trở hạn dòng.</td></tr>
+          <tr><td><b>Buzzer</b></td><td>Tín hiệu 3.3 V</td><td>Tùy active/passive module</td><td>Nếu dòng vượt khả năng GPIO hoặc là tải cảm, dùng driver và diode bảo vệ phù hợp.</td></tr>
+          <tr><td><b>Wi‑Fi power save</b></td><td><code>WIFI_PS_MIN_MODEM</code></td><td>Tắt RF giữa các kỳ DTIM</td><td>Giữ MQTT hoạt động; benchmark A/B trong firmware so sánh NONE và MIN_MODEM, không khóa vòng lặp.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="grid g3" style="flex:1">
+      <div class="card"><h3>Ngân sách nguồn lab</h3><p><b>5 V / 2 A</b> là lựa chọn thực hành dư dả cho ESP32 + servo nhỏ + ngoại vi, với nhánh 3.3 V do board tạo ra.</p></div>
+      <div class="card"><h3>Giới hạn cần nhớ</h3><p>Không dùng con số 40 mA như dòng làm việc mục tiêu cho GPIO. Với mạch này, LED chỉ khoảng 5–6 mA/chân.</p></div>
+      <div class="card"><h3>Ý nghĩa mô phỏng</h3><p>Wokwi xác nhận logic và thứ tự sự kiện; không thay thế phép đo dòng, nhiễu nguồn hay mô-men servo ngoài thực tế.</p></div>
+    </div>
+  </section>
+
+  <section class="slide">
+    <div class="eyebrow">04 · Checklist nghiệm thu</div>
+    <h2>Kiểm tra trước khi chụp và đưa vào báo cáo</h2>
+    <div class="grid g2">
+      <div class="card">
+        <h3>Kiểm tra nối chân</h3>
+        <ul>
+          <li>GPIO18 = PIR A, GPIO19 = PIR B.</li>
+          <li>GPIO21/22 = SDA/SCL, LCD <code>0x27</code>.</li>
+          <li>GPIO13 = servo, GPIO15 = buzzer.</li>
+          <li>GPIO4 = LED xanh; GPIO5 = LED đỏ; mỗi LED có 220 Ω.</li>
+          <li>Không có 74HC595 trong BOM hoặc sơ đồ đồ án nhóm 25.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Kiểm tra điện và chức năng</h3>
+        <ul>
+          <li>Rail 3.3 V ổn định; servo dùng rail 5 V riêng, GND chung.</li>
+          <li>A→B tăng lượt vào và mở rào nếu chưa đạt MAX.</li>
+          <li>B→A tăng lượt ra; số người hiện tại không âm.</li>
+          <li>Khi đạt MAX: LED đỏ/còi cảnh báo, không nhận lượt vào mới.</li>
+          <li>Console hiển thị power-save và kết quả benchmark A/B.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="callout danger"><b>Lưu ý báo cáo:</b> các giá trị dòng của PIR, LCD, servo và buzzer phụ thuộc đúng module thực tế. Ghi “tham khảo/ước tính”, đo lại bằng đồng hồ nếu triển khai phần cứng.</div>
+    <p class="source">Nguồn chính: <a href="https://documentation.espressif.com/esp32_datasheet_en.html">ESP32 Series Datasheet</a> · <a href="https://docs.espressif.com/projects/esp-idf/en/latest/esp32/api-guides/low-power-mode/low-power-mode-wifi.html">Espressif Wi‑Fi Low‑Power Guide</a> · dữ liệu chân từ <code>diagram.json</code>/<code>sketch.ino</code> của đồ án.</p>
+  </section>
+
+  <div class="footer">
+    <span>Nhóm 25 · Đếm khách vào/ra &amp; giới hạn số người</span>
+    <div class="controls"><button id="prev" aria-label="Trang trước">←</button><b id="counter">1 / 5</b><button id="next" aria-label="Trang sau">→</button></div>
+  </div>
+  <script>
+    const slides=[...document.querySelectorAll('.slide')]; let index=0;
+    function show(n){index=(n+slides.length)%slides.length;slides.forEach((s,i)=>s.classList.toggle('active',i===index));document.querySelector('#counter').textContent=`${index+1} / ${slides.length}`}
+    document.querySelector('#prev').onclick=()=>show(index-1);document.querySelector('#next').onclick=()=>show(index+1);
+    addEventListener('keydown',e=>{if(['ArrowRight','PageDown',' '].includes(e.key))show(index+1);if(['ArrowLeft','PageUp'].includes(e.key))show(index-1);if(e.key==='Home')show(0);if(e.key==='End')show(slides.length-1)});
+  </script>
+</body>
+</html>

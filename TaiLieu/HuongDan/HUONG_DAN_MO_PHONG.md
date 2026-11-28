@@ -2,7 +2,7 @@
 
 ## 1. Thành phần mô phỏng
 
-- ESP32 DevKit V1.
+- ESP32 DevKit C V4.
 - PIR A ở phía ngoài cửa, nối GPIO 18.
 - PIR B ở phía trong cửa, nối GPIO 19.
 - LCD 20x4 I2C, LED xanh, LED đỏ, buzzer và servo barie ở GPIO 13.
