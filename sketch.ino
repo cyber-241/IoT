@@ -172,7 +172,7 @@ void setGate(bool open) {
   Serial.println(open ? "MO" : "DONG");
 }
 
-void startBeep(unsigned long durationMs = 80, unsigned int frequency = 1200) {
+void startBeep(unsigned long durationMs = 200, unsigned int frequency = 1200) {
   buzzerMode = BUZZER_BEEP;
   tone(BUZZER_PIN, frequency);
   buzzerNextAt = millis() + durationMs;
@@ -704,7 +704,7 @@ void handleIn() {
     startAlarm();
     if (client.connected()) client.publish(TOPIC_ALERT, "QUA TAI: So nguoi da vuot gioi han!");
   } else {
-    startBeep();
+    startBeep(220, 1500);
   }
 
   publishPersonEvent("IN");
@@ -734,7 +734,7 @@ void handleOut() {
   total_out++;
   current_people--;
   updateLCDFlag = true;
-  startBeep();
+  startBeep(220, 950);
   Serial.println("SU KIEN: B -> A, CO NGUOI DI RA");
   publishPersonEvent("OUT");
   publishAll();

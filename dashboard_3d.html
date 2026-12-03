@@ -81,6 +81,35 @@
     .brand h1 { margin: 0; font-size: clamp(18px, 2vw, 27px); letter-spacing: -.035em; }
     .brand p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
 
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .sound-toggle {
+      width: 38px;
+      height: 38px;
+      padding: 0;
+      display: grid;
+      place-items: center;
+      border: 1px solid rgba(56, 224, 143, .32);
+      border-radius: 50%;
+      background: rgba(8, 22, 39, .78);
+      color: var(--green);
+      cursor: pointer;
+      transition: background .15s, border-color .15s, color .15s, transform .15s;
+    }
+
+    .sound-toggle:hover { transform: translateY(-1px); background: rgba(56, 224, 143, .14); }
+    .sound-toggle svg { width: 17px; height: 17px; }
+    .sound-toggle.off {
+      border-color: rgba(255, 95, 114, .32);
+      background: rgba(255, 95, 114, .1);
+      color: #ff9aa7;
+    }
+    .sound-toggle.off:hover { background: rgba(255, 95, 114, .18); }
+
     .connection {
       display: flex;
       align-items: center;
@@ -309,7 +338,8 @@
 
     @media (max-width: 760px) {
       .app { padding: 12px; }
-      header { align-items: flex-start; }
+      header { flex-direction: column; align-items: flex-start; gap: 12px; }
+      .header-actions { width: 100%; justify-content: flex-start; }
       .brand p { max-width: 230px; }
       .layout { grid-template-columns: 1fr; }
       .left { display: grid; grid-template-columns: repeat(2, 1fr); }
@@ -332,7 +362,16 @@
           <p>Đề tài 52 · ESP32 · 2 PIR · MQTT · Mô hình cửa hàng 3D</p>
         </div>
       </div>
-      <div class="connection" id="connection"><i class="dot"></i><span>MQTT offline</span></div>
+      <div class="header-actions">
+        <button class="sound-toggle" id="soundToggle" type="button" aria-pressed="true" aria-label="Bật hoặc tắt loa" title="Đang bật loa — bấm để tắt">
+          <svg id="soundIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+        </button>
+        <div class="connection" id="connection"><i class="dot"></i><span>MQTT offline</span></div>
+      </div>
     </header>
 
     <main class="layout">
@@ -445,6 +484,149 @@
         return String(value).replace(/[&<>'"]/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[char]));
       }
 
+      const soundApi = (() => {
+        const KEY_ENABLED = 'nhom25_dashboard_sound_enabled';
+        const DEFAULT_GAIN = 0.14;
+        const ICON_ON = '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>';
+        const ICON_OFF = '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line>';
+
+        let enabled = true;
+        let ctx = null;
+        let masterGain = null;
+        let activeOscillators = [];
+
+        try {
+          const savedEnabled = localStorage.getItem(KEY_ENABLED);
+          if (savedEnabled !== null) enabled = savedEnabled === 'true';
+        } catch { /* bo qua neu webview chan localStorage */ }
+
+        function computeGain() {
+          return enabled ? DEFAULT_GAIN : 0;
+        }
+
+        function ensureContext() {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return null;
+          if (!ctx) {
+            ctx = new AudioCtx();
+            masterGain = ctx.createGain();
+            masterGain.gain.value = computeGain();
+            masterGain.connect(ctx.destination);
+          }
+          if (ctx.state === 'suspended') {
+            ctx.resume().catch(() => {});
+          }
+          return ctx;
+        }
+
+        function stop() {
+          const list = activeOscillators;
+          activeOscillators = [];
+          list.forEach(({ osc, gain }) => {
+            try {
+              if (ctx && gain) {
+                const now = ctx.currentTime;
+                gain.gain.cancelScheduledValues(now);
+                gain.gain.setTargetAtTime(0.0001, now, 0.01);
+              }
+              osc.stop(ctx ? ctx.currentTime + 0.03 : 0);
+            } catch { /* oscillator da dung */ }
+          });
+        }
+
+        function scheduleSequence(notes, waveType = 'sine') {
+          if (!enabled) return;
+          const audioCtx = ensureContext();
+          if (!audioCtx || !masterGain) return;
+          stop();
+          masterGain.gain.setValueAtTime(computeGain(), audioCtx.currentTime);
+
+          let cursor = audioCtx.currentTime + 0.01;
+          notes.forEach(({ freq, dur, gap = 0.025, gain = 1 }) => {
+            if (freq > 0) {
+              const osc = audioCtx.createOscillator();
+              const env = audioCtx.createGain();
+              osc.type = waveType;
+              osc.frequency.setValueAtTime(freq, cursor);
+
+              env.gain.setValueAtTime(0.0001, cursor);
+              env.gain.linearRampToValueAtTime(gain, cursor + 0.012);
+              env.gain.exponentialRampToValueAtTime(0.0001, cursor + dur);
+
+              osc.connect(env);
+              env.connect(masterGain);
+
+              const entry = { osc, gain: env };
+              activeOscillators.push(entry);
+              osc.onended = () => {
+                activeOscillators = activeOscillators.filter((item) => item !== entry);
+              };
+
+              osc.start(cursor);
+              osc.stop(cursor + dur + 0.015);
+            }
+            cursor += dur + gap;
+          });
+        }
+
+        function play(kind) {
+          if (kind === 'IN') {
+            scheduleSequence([
+              { freq: 880, dur: 0.09, gap: 0.02 },
+              { freq: 1318.5, dur: 0.14, gap: 0 }
+            ], 'triangle');
+          } else if (kind === 'OUT') {
+            scheduleSequence([
+              { freq: 784, dur: 0.09, gap: 0.02 },
+              { freq: 523.25, dur: 0.14, gap: 0 }
+            ], 'triangle');
+          } else if (kind === 'DENIED' || kind === 'OVER') {
+            scheduleSequence([
+              { freq: 980, dur: 0.14, gap: 0.07 },
+              { freq: 980, dur: 0.14, gap: 0.07 },
+              { freq: 1180, dur: 0.34, gap: 0 }
+            ], 'sawtooth');
+          } else if (kind === 'TEST') {
+            scheduleSequence([
+              { freq: 1200, dur: 0.35, gap: 0 }
+            ], 'triangle');
+          }
+        }
+
+        function persist() {
+          try {
+            localStorage.setItem(KEY_ENABLED, String(enabled));
+          } catch { /* bo qua */ }
+        }
+
+        function renderUi() {
+          const btn = $('soundToggle');
+          const icon = $('soundIcon');
+          if (!btn) return;
+          btn.classList.toggle('off', !enabled);
+          btn.setAttribute('aria-pressed', String(enabled));
+          btn.title = enabled ? 'Đang bật loa — bấm để tắt' : 'Đang tắt loa — bấm để bật';
+          if (icon) icon.innerHTML = enabled ? ICON_ON : ICON_OFF;
+          if (ctx && masterGain) {
+            masterGain.gain.setTargetAtTime(computeGain(), ctx.currentTime, 0.015);
+          }
+        }
+
+        function setEnabled(next) {
+          enabled = Boolean(next);
+          if (!enabled) stop();
+          else ensureContext();
+          persist();
+          renderUi();
+        }
+
+        function unlock() {
+          if (enabled) ensureContext();
+        }
+
+        return { play, stop, setEnabled, isEnabled: () => enabled, renderUi, unlock };
+      })();
+
       function setConnection(online) {
         brokerOnline = online;
         renderConnection();
@@ -537,6 +719,8 @@
           command,
           source: 'dashboard-3d'
         }));
+        if (command === 'buzzer_on') soundApi.play('TEST');
+        else if (command === 'buzzer_off') soundApi.stop();
         addLog(`Đã gửi lệnh: ${command}`);
       }
 
@@ -609,13 +793,19 @@
               }
               if (event.direction === 'DENIED') {
                 addLog('Đã đủ MAX: barie giữ đóng, từ chối lượt vào', 'alert');
+                if (packet?.retain !== true) soundApi.play('DENIED');
                 if (sceneApi) sceneApi.animatePerson('DENIED');
               } else {
                 addLog(event.direction === 'IN' ? 'A → B: phát hiện khách đi vào' : 'B → A: phát hiện khách đi ra', event.direction === 'IN' ? 'in' : 'out');
+                if (packet?.retain !== true) soundApi.play(event.direction === 'IN' ? 'IN' : 'OUT');
                 if (sceneApi) sceneApi.animatePerson(event.direction);
               }
             } catch { addLog(text); }
             return;
+          }
+
+          if (name === 'alert' && packet?.retain !== true && text.startsWith('QUA TAI')) {
+            soundApi.play('OVER');
           }
 
           addLog(text, name === 'alert' ? 'alert' : '');
@@ -900,6 +1090,17 @@
       $('demoIn').addEventListener('click', () => sendCommand('simulate_in'));
       $('demoOut').addEventListener('click', () => sendCommand('simulate_out'));
 
+      $('soundToggle').addEventListener('click', () => {
+        const next = !soundApi.isEnabled();
+        soundApi.setEnabled(next);
+        if (next) soundApi.play('IN');
+        addLog(next ? 'Đã bật âm thanh trên Dashboard' : 'Đã tắt âm thanh trên Dashboard');
+      });
+      ['pointerdown', 'keydown'].forEach((evt) => {
+        window.addEventListener(evt, () => soundApi.unlock(), { once: true, passive: true });
+      });
+
+      soundApi.renderUi();
       sceneApi = createScene();
       renderState();
       addLog('Giao diện 3D đã sẵn sàng. Đang kết nối MQTT...');
