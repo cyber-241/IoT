@@ -107,6 +107,7 @@ const uint16_t ALARM_DURATION[] = {200, 100, 200, 100, 200, 100, 800};
 const uint16_t ALARM_FREQUENCY[] = {2000, 0, 2000, 0, 2000, 0, 2500};
 const uint8_t ALARM_STEP_COUNT = sizeof(ALARM_DURATION) / sizeof(ALARM_DURATION[0]);
 
+// Tra ve ten trang thai FSM hien tai de in log va gui telemetry
 const char* fsmName() {
   switch (fsmState) {
     case IDLE: return "IDLE";
@@ -120,12 +121,14 @@ const char* fsmName() {
   return "UNKNOWN";
 }
 
+// Xac dinh trang thai suc chua: an_toan (< MAX), day (== MAX), qua_tai (> MAX)
 const char* capacityStatus() {
   if (current_people > MAX_PEOPLE) return "qua_tai";
   if (current_people == MAX_PEOPLE) return "day";
   return "an_toan";
 }
 
+// Tra ve ten che do tiet kiem dien Wi-Fi hien tai cua ESP32
 const char* wifiPowerSaveModeName() {
   switch (WiFi.getSleep()) {
     case WIFI_PS_MIN_MODEM: return "WIFI_PS_MIN_MODEM";
@@ -135,6 +138,7 @@ const char* wifiPowerSaveModeName() {
   return "WIFI_PS_UNKNOWN";
 }
 
+// Bat che do tiet kiem dien Wi-Fi Modem-sleep (chi nghi RF, CPU/PIR/MQTT van chay)
 void configureWifiPowerSave() {
   // Modem-sleep chi tam nghi bo thu/phat Wi-Fi giua cac chu ky beacon.
   // CPU, hai PIR, FSM va MQTT van hoat dong; khong lam thay doi thoi gian dem.
@@ -154,6 +158,7 @@ void configureWifiPowerSave() {
   lcd.print(wifiPowerSaveConfigured ? "Trang thai: DA BAT   " : "Trang thai: LOI      ");
 }
 
+// Chuyen sang trang thai FSM moi va luu moc thoi gian de tinh timeout
 void setFsmState(FsmState nextState) {
   fsmState = nextState;
   fsmChangedAt = millis();
@@ -161,6 +166,7 @@ void setFsmState(FsmState nextState) {
   Serial.println(fsmName());
 }
 
+// Dieu khien servo dong (0 do) hoac mo (90 do) barie va yeu cau gui trang thai ngay
 void setGate(bool open) {
   if (gate_open == open) return;
   gate_open = open;
@@ -172,12 +178,14 @@ void setGate(bool open) {
   Serial.println(open ? "MO" : "DONG");
 }
 
+// Bat coi bip ngan khong chan vong lap (mac dinh 200 ms)
 void startBeep(unsigned long durationMs = 200, unsigned int frequency = 1200) {
   buzzerMode = BUZZER_BEEP;
   tone(BUZZER_PIN, frequency);
   buzzerNextAt = millis() + durationMs;
 }
 
+// Bat coi hu bao dong nhieu nhip khi cua hang day/tu choi hoac qua tai
 void startAlarm() {
   buzzerMode = BUZZER_ALARM;
   alarmStep = 0;
@@ -185,11 +193,13 @@ void startAlarm() {
   buzzerNextAt = millis() + ALARM_DURATION[alarmStep];
 }
 
+// Tat coi ngay lap tuc va dua ve trang thai nghi
 void stopBuzzer() {
   noTone(BUZZER_PIN);
   buzzerMode = BUZZER_IDLE;
 }
 
+// Cap nhat trang thai coi theo millis() de khong dung delay() gay treo mach
 void updateBuzzer() {
   if (buzzerMode == BUZZER_IDLE || (long)(millis() - buzzerNextAt) < 0) return;
 
@@ -209,10 +219,12 @@ void updateBuzzer() {
   buzzerNextAt = millis() + ALARM_DURATION[alarmStep];
 }
 
+// Doc muc tin hieu tho tu chan cam bien PIR (HIGH la dang phat hien chuyen dong)
 bool readSensorActive(uint8_t pin) {
   return digitalRead(pin) == SENSOR_ACTIVE_LEVEL;
 }
 
+// Loc nhieu (debounce): tin hieu phai giu on dinh du 40 ms moi cong nhan doi trang thai
 bool updateSensor(DebouncedSensor& sensor) {
   bool rawNow = readSensorActive(sensor.pin);
   unsigned long now = millis();
@@ -229,14 +241,17 @@ bool updateSensor(DebouncedSensor& sensor) {
   return false;
 }
 
+// Hop nhat trang thai PIR A that va PIR A ao (khi mo phong tu Dashboard)
 bool effectiveSensorA() {
   return sensorA.active || virtualSensorA;
 }
 
+// Hop nhat trang thai PIR B that va PIR B ao (khi mo phong tu Dashboard)
 bool effectiveSensorB() {
   return sensorB.active || virtualSensorB;
 }
 
+// Gui goi JSON telemetry day du (co co retained) len topic .../store/data
 void publishAll() {
   if (!client.connected()) return;
 
@@ -270,6 +285,7 @@ void publishAll() {
   }
 }
 
+// Gui su kien roi rac (IN / OUT / DENIED) len topic .../store/event
 void publishPersonEvent(const char* direction) {
   if (!client.connected()) return;
 
@@ -289,6 +305,7 @@ void publishPersonEvent(const char* direction) {
   client.publish(TOPIC_EVENT, buffer);
 }
 
+// Gui phan hoi thanh cong/that bai cua lenh dieu khien len .../store/command/response
 void publishCommandResponse(const char* command, bool success, const char* message) {
   if (!client.connected()) return;
 
@@ -327,11 +344,13 @@ unsigned long powerBenchmarkPhaseStartedAt = 0;
 unsigned long powerBenchmarkLastLoopUs = 0;
 unsigned long powerBenchmarkLastRssiAt = 0;
 
+// Tinh thoi gian trung binh moi vong loop (don vi micro-giay) cho bai do benchmark
 uint32_t averageLoopIntervalUs(const PowerBenchmarkMetrics& metrics) {
   if (metrics.loopSamples == 0) return 0;
   return metrics.totalLoopIntervalUs / metrics.loopSamples;
 }
 
+// Dat lai bo dem chi so truoc khi bat dau mot pha do Power Save
 void resetPowerBenchmarkMetrics() {
   activePowerMetrics = {};
   activePowerMetrics.minFreeHeap = ESP.getFreeHeap();
@@ -341,6 +360,7 @@ void resetPowerBenchmarkMetrics() {
   powerBenchmarkLastRssiAt = millis();
 }
 
+// In ket qua do Power Save (loop, heap, RSSI, so mau mat mang) ra Serial Monitor
 void printPowerBenchmarkMetrics(const char* label, const PowerBenchmarkMetrics& metrics) {
   Serial.print("Che do: "); Serial.println(label);
   Serial.print("  So mau loop: "); Serial.println(metrics.loopSamples);
@@ -352,6 +372,7 @@ void printPowerBenchmarkMetrics(const char* label, const PowerBenchmarkMetrics& 
   Serial.print("  Mau mat MQTT: "); Serial.println(metrics.mqttDropSamples);
 }
 
+// Gui ket qua so sanh truoc/sau Power Save len topic .../store/benchmark
 void publishPowerBenchmarkResult() {
   if (!client.connected()) return;
 
@@ -378,6 +399,7 @@ void publishPowerBenchmarkResult() {
   client.publish(TOPIC_BENCHMARK, buffer, true);
 }
 
+// Bat dau bai do A/B Power Save: 8s tat Modem-sleep -> 8s bat Modem-sleep
 bool startPowerBenchmark() {
   if (powerBenchmarkState != POWER_BENCHMARK_IDLE || !client.connected()) return false;
 
@@ -395,6 +417,7 @@ bool startPowerBenchmark() {
   return true;
 }
 
+// Cap nhat chi so benchmark trong tung vong loop (khong chan PIR/FSM/MQTT)
 void updatePowerBenchmark() {
   if (powerBenchmarkState == POWER_BENCHMARK_IDLE) return;
 
@@ -460,6 +483,7 @@ void updatePowerBenchmark() {
   publishCommandResponse("benchmark_power_save", true, "Benchmark hoan tat; xem Wokwi Terminal va topic benchmark");
 }
 
+// Huy chuoi mo phong PIR ao dang chay (dung khi nhan lenh reset)
 void cancelRemoteDemo() {
   remoteDemoMode = REMOTE_DEMO_NONE;
   remoteDemoStage = 0;
@@ -467,6 +491,7 @@ void cancelRemoteDemo() {
   virtualSensorB = false;
 }
 
+// Khoi tao chuoi kich hoat PIR ao tu xa (simulate_in / out / timeout) de chay qua dung FSM that
 bool startRemoteDemo(RemoteDemoMode mode) {
   if (remoteDemoMode != REMOTE_DEMO_NONE || fsmState != IDLE ||
       sensorA.active || sensorB.active) {
@@ -495,6 +520,7 @@ bool startRemoteDemo(RemoteDemoMode mode) {
   return true;
 }
 
+// Chuyen pha tin hieu PIR ao theo thoi gian: A -> A&B -> B -> tat (giong nguoi di qua cua)
 bool updateRemoteDemo() {
   if (remoteDemoMode == REMOTE_DEMO_NONE ||
       (long)(millis() - remoteDemoNextAt) < 0) return false;
@@ -525,6 +551,7 @@ bool updateRemoteDemo() {
   return true;
 }
 
+// Nhan lenh MQTT tu topic .../store/command, kiem tra JSON + token roi thuc thi lenh
 void mqttCallback(char* topic, byte* payload, unsigned int length) {
   String message;
   for (unsigned int i = 0; i < length; i++) message += (char)payload[i];
@@ -619,6 +646,7 @@ void mqttCallback(char* topic, byte* payload, unsigned int length) {
   }
 }
 
+// Ket noi Wi-Fi lan dau khi khoi dong (cho toi da 15 giay)
 void beginWifi() {
   Serial.print("Ket noi WiFi");
   WiFi.begin(ssid, password);
@@ -638,6 +666,7 @@ void beginWifi() {
   }
 }
 
+// Tu dong ket noi lai Wi-Fi moi 10 giay neu mat mang (khong chan loop)
 void ensureWifi() {
   if (WiFi.status() == WL_CONNECTED) return;
   unsigned long now = millis();
@@ -647,6 +676,7 @@ void ensureWifi() {
   WiFi.begin(ssid, password);
 }
 
+// Tu ket noi lai MQTT moi 5 giay, dang ky LWT 'offline' va subscribe kenh command
 void ensureMqtt() {
   if (WiFi.status() != WL_CONNECTED || client.connected()) return;
   unsigned long now = millis();
@@ -670,6 +700,7 @@ void ensureMqtt() {
   }
 }
 
+// Cap nhat noi dung 4 dong tren LCD2004 va bat/tat LED xanh-do theo suc chua
 void updateDisplay() {
   lcd.clear();
   lcd.setCursor(0, 0); lcd.print("Khach vao: "); lcd.print(total_in);
@@ -694,6 +725,7 @@ void updateDisplay() {
   }
 }
 
+// Xu ly khi xac nhan luot khach VAO (A -> B): tang bo dem, bat coi, gui event IN
 void handleIn() {
   total_in++;
   current_people++;
@@ -711,6 +743,7 @@ void handleIn() {
   publishAll();
 }
 
+// Xu ly TU CHOI luot vao khi cua hang da day: giu barie dong, tang denied, hu coi
 void handleDeniedEntry() {
   denied_entries++;
   updateLCDFlag = true;
@@ -725,6 +758,7 @@ void handleDeniedEntry() {
   publishAll();
 }
 
+// Xu ly khi xac nhan luot khach RA (B -> A): chan so am, giam current, gui event OUT
 void handleOut() {
   if (current_people == 0) {
     Serial.println("BO QUA: Nhan su kien RA khi cua hang dang rong.");
@@ -740,6 +774,7 @@ void handleOut() {
   publishAll();
 }
 
+// May trang thai 7 buoc (FSM): phan biet huong A->B / B->A, timeout 8s, chong ket 6s
 void processDirection(bool a, bool b) {
   unsigned long elapsed = millis() - fsmChangedAt;
 
@@ -806,6 +841,7 @@ void processDirection(bool a, bool b) {
   }
 }
 
+// Khoi tao phan cung (LCD, GPIO, Servo), bat Power Save Wi-Fi va cau hinh MQTT
 void setup() {
   Serial.begin(115200);
   lcd.init();
@@ -845,6 +881,7 @@ void setup() {
   updateDisplay();
 }
 
+// Vong lap chinh khong chan: duy tri mang, cap nhat coi/PIR/FSM, LCD va gui telemetry 2s
 void loop() {
   ensureWifi();
   ensureMqtt();
